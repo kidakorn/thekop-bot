@@ -1,16 +1,25 @@
-# AI INTEGRATION SKILLS — Devakorn Creator AI
+# AI / EXTERNAL SERVICE INTEGRATION — The Kop Bot
 
-> Strict guidelines for integrating and communicating with External LLMs and Image/Video Generative APIs (OpenAI, Replicate, Stability, etc.).
+> แนวทางเชื่อมต่อกับบริการภายนอก (แปลภาษา, ประมวลผลภาพ, Facebook API, RSS)
 
 ---
 
-## 1. API Reliability & Timeouts
-- **Timeout Handling:** AI APIs can be slow. Ensure your fetch requests or SDK calls have proper timeout limits (e.g., 30-60 seconds).
-- **Error States:** If the AI API fails (500/429/Timeout), return a graceful translation key (e.g., `error_ai_timeout`) to the user. Do NOT crash the Next.js API route.
+## 1. การแปลภาษาไทย (google-translate-api-x)
+- บอทใช้ `google-translate-api-x` (ฟรี) แปลชื่อข่าว + เนื้อหาเป็นไทย ใน `server/bot/run.mjs`
+- **Post-process เสมอ:** หลังแปล ต้องผ่าน `applyGlossary()` + `cleanupText()` เพื่อแก้ชื่อนักเตะ/ทีม และลบข้อความขยะ
+- Glossary อยู่ที่ `server/bot/glossary.mjs` — เพิ่มคำศัพท์ได้ที่ไฟล์นี้
+- มี fallback: ถ้าแปลล้มเหลวให้ใช้ภาษาอังกฤษต้นฉบับ (อย่า crash)
 
-## 2. Streaming Responses
-- **Text Generation:** For text-based tasks (like Prompt Enhancer or Campaign Builder), prefer using standard Web Streams or Next.js AI SDK (`ai` package) to stream responses chunk-by-chunk. This significantly improves perceived performance.
+## 2. ประมวลผลภาพ (sharp)
+- ใช้ `sharp` สร้างรูป 1080×1080 (resize + gradient + ข้อความ + โลโก้) ใน `processImage()`
+- ต้องมี `server/bot/assets/` (LOGO.png, Prompt-Bold.ttf)
 
-## 3. Prompt Engineering Guidelines
-- **System Prompts:** Keep system prompts clean and securely stored on the server-side. Never send the master system prompt from the client to the server.
-- **JSON Mode:** If expecting a structured response from an LLM, enforce JSON mode (e.g., `response_format: { type: "json_object" }`) and validate the output structure with Zod before using it.
+## 3. Facebook Graph API (v20.0)
+- โพสต์ผ่าน `https://graph.facebook.com/v20.0/...`
+- ใช้ `axios` + `FormData` สำหรับอัปโหลดรูป
+- Token ต้องถอดรหัสด้วย `decryptToken()` ก่อนใช้
+
+## 4. ความน่าเชื่อถือ & Timeout
+- ตั้ง timeout ให้ทุก external call (RSS/แปล/โหลดรูป ~10-12s)
+- ถ้าบริการล้มเหลว ให้ log + fallback ที่สมเหตุสมผล อย่าให้บอท crash
+- ใช้ `try...catch` รอบทุก external call

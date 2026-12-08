@@ -1,80 +1,81 @@
 ---
 metadata:
-  version: 1.2.0
-  description: "Central Registry and Instructions for Devakorn Creator AI Skills"
-  author: "Devakorn Architecture"
-  last_updated: "2026-05-14"
+  version: 2.0.0
+  description: "Central Registry and Instructions for The Kop Bot Skills"
+  author: "The Kop Bot Architecture"
+  last_updated: "2026-12-09"
 ---
 
 # 🎯 Master Skills Requirement & Registry
 
-This file acts as the central hub (`requirement.md`) defining the metadata, instructions, and usage triggers for all AI Skills within the `.agents/skills/` directory.
+ไฟล์นี้เป็นศูนย์กลาง (`requirement.md`) กำหนด metadata, instructions และ trigger การใช้งานของทุก AI Skill ใน `.agents/skills/`
 
 > **Instruction for AI Agents:**
-> When assigned a new task, first refer to this registry to determine which specific skill files (`SKILL.md`) you need to load into your context before modifying code.
+> เมื่อได้งานใหม่ ให้ดู registry นี้ก่อน เพื่อรู้ว่าต้องโหลด `SKILL.md` ไฟล์ไหนเข้า context ก่อนแก้โค้ด
 
 ## 📦 Skills Inventory & Metadata
 
 ### 1. Frontend Core (`/frontend/SKILL.md`)
-- **Triggers:** Modifying `page.tsx`, `layout.tsx`, React Context, Client/Server components.
-- **Instruction:** Enforces Next.js App Router rules, `"use client"` minimization, and URL state management over `useState`.
+- **Triggers:** แก้ `page.tsx`, `layout.tsx`, components, state
+- **Instruction:** Next.js 16 App Router, `"use client"` เฉพาะที่จำเป็น, SWR, theme CSS variables, responsive
 
 ### 2. Backend & API (`/backend/SKILL.md`)
-- **Triggers:** Modifying `src/app/api/`, route handlers, NextAuth sessions.
-- **Instruction:** Enforces session validation, `isBanned` checks, input validation (zod), and secure coin deduction patterns.
+- **Triggers:** แก้ `app/api/`, NextAuth session
+- **Instruction:** เช็ค `auth()` ทุก endpoint, Prisma client เดียว, error handling สะอาด, โครงสร้างบอท
 
 ### 3. Database (`/database/SKILL.md`)
-- **Triggers:** Modifying Prisma/Drizzle schema, writing SQL, handling migrations.
-- **Instruction:** Enforces transactions, connection pooling, soft deletes, and forbids auto-running migrations.
+- **Triggers:** แก้ `prisma/schema.prisma`, query, migration
+- **Instruction:** ห้ามรัน migration อัตโนมัติ, ใช้ Prisma client เดียว, transaction, token เข้ารหัส
 
 ### 4. UI & UX (`/ui-ux/SKILL.md`)
-- **Triggers:** Writing Tailwind classes, adding buttons, structuring visual layout.
-- **Instruction:** Enforces dark theme tokens, `lucide-react` icons, loading states, and prohibits emojis/placeholders.
+- **Triggers:** Tailwind, ปุ่ม, layout ภาพ
+- **Instruction:** สีแดงหลัก #C8102E, `lucide-react`, loading state, responsive ทุกขนาด
 
 ### 5. Design System (`/design-system/SKILL.md`)
-- **Triggers:** Creating new reusable UI components, defining layout structures.
-- **Instruction:** Enforces Flexbox/Grid, specific Typography (`Inter`), subtle borders/shadows, and strict interactive states.
+- **Triggers:** สร้าง reusable component, จัด spacing/typography
+- **Instruction:** Flexbox/Grid, font Inter, border/shadow บาง, component states ครบ
 
 ### 6. Security Review (`/security-review/SKILL.md`)
-- **Triggers:** Handling API keys, `.env` files, data sanitization, authentication flows.
-- **Instruction:** Strictly forbids touching/reading `.env` files and enforces zero-trust data validation.
+- **Triggers:** API key, `.env`, sanitization, auth
+- **Instruction:** ห้ามแตะ `.env`, token เข้ารหัส AES-256-GCM, masked token ใน API
 
 ### 7. Performance & SEO (`/performance-seo/SKILL.md`)
-- **Triggers:** Adding images, optimizing load times, setting `generateMetadata()`.
-- **Instruction:** Enforces `<Image />` usage, dynamic imports, and minimizing bundle sizes.
+- **Triggers:** เพิ่มรูป, optimize, metadata
+- **Instruction:** bundle size, SWR refreshInterval พอดี, metadata ใน layout
 
 ### 8. Testing (`/testing/SKILL.md`)
-- **Triggers:** Writing unit/e2e tests (Jest, Playwright).
-- **Instruction:** Enforces mocking of AI APIs, test naming conventions, prioritizing critical paths, and E2E `data-testid` usage.
+- **Triggers:** เขียน unit/e2e test
+- **Instruction:** test ฟังก์ชันบอท + API auth ก่อน, mock external API, data-testid
 
 ### 9. Code Review (`/code-review/SKILL.md`)
-- **Triggers:** Refactoring code, performing code reviews, splitting large files.
-- **Instruction:** Focuses on code readability, removing unused imports, and flagging hardcoded strings that need translation.
+- **Triggers:** refactor, review, split ไฟล์
+- **Instruction:** readability, unused import, security, run.mjs ใช้ tabs
 
 ### 10. Git Conventions (`/git/SKILL.md`)
-- **Triggers:** Writing commit messages, pushing code.
-- **Instruction:** Enforces Conventional Commits and strict `.gitignore` rules.
+- **Triggers:** commit, push
+- **Instruction:** Conventional Commits, ห้าม commit `.env`, `.agents/` ควร commit
 
-### 11. AI Integration (`/ai-integration/SKILL.md`)
-- **Triggers:** Connecting to OpenAI, Replicate, or handling AI Prompts.
-- **Instruction:** Enforces strict API timeouts, JSON mode validation via Zod, and UI streaming patterns.
+### 11. AI / External Integration (`/ai-integration/SKILL.md`)
+- **Triggers:** เชื่อมต่อแปลภาษา/รูป/Facebook API/RSS
+- **Instruction:** timeout + fallback, glossary post-process, sharp, Graph API v20.0
 
 ### 12. Accessibility / A11y (`/accessibility/SKILL.md`)
-- **Triggers:** Building custom UI components, modals, inputs.
-- **Instruction:** Enforces Semantic HTML, ARIA attributes, focus management, and proper color contrast.
+- **Triggers:** สร้าง component, modal, input
+- **Instruction:** semantic HTML, ARIA, focus, contrast
 
 ### 13. Deployment & CI/CD (`/deployment/SKILL.md`)
-- **Triggers:** Updating Next.js config, environment variables, build scripts.
-- **Instruction:** Enforces strict TS/ESLint checks before build, Edge runtime compatibility checks, and env validation.
+- **Triggers:** next.config, env, build script
+- **Instruction:** Vercel (แอพ) + GitHub Actions (บอท), secret 2 ที่, tsc ก่อน build
 
 ### 14. DB Diagram (`/db-diagram/SKILL.md`)
-- **Triggers:** Designing new database tables, modifying schema relations.
-- **Instruction:** Enforces the use of Mermaid.js ER diagrams to visualize schema changes and get user approval before writing actual ORM code.
+- **Triggers:** ออกแบบ/เปลี่ยน schema
+- **Instruction:** Mermaid ER diagram + รออนุมัติก่อนเขียน schema
 
 ---
 
 ## 🛠️ How to Apply Multiple Skills
-If a task crosses multiple domains (e.g., "Build a new AI API endpoint and connect it to a UI button"), the agent MUST load:
-- `backend/SKILL.md` & `ai-integration/SKILL.md` (for the API)
-- `frontend/SKILL.md` (for connecting the UI)
-- `ui-ux/SKILL.md` & `accessibility/SKILL.md` (for styling the button)
+ถ้างานคร่อมหลาย domain ให้โหลด skill ที่เกี่ยวข้องทั้งหมด เช่น "เพิ่ม API endpoint ใหม่ + ต่อ UI":
+- `backend/SKILL.md` (API)
+- `frontend/SKILL.md` + `ui-ux/SKILL.md` (UI)
+- `security-review/SKILL.md` (ถ้าเกี่ยวกับ secret/auth)
+- `db-diagram/SKILL.md` (ถ้าเปลี่ยน schema)

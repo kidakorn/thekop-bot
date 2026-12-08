@@ -1,30 +1,25 @@
-# GIT CONVENTIONS — Devakorn Creator AI
+# GIT CONVENTIONS — The Kop Bot
 
-> Read this before proposing a commit message.
+> อ่านก่อนเขียน commit message หรือ push
 
 ## 1. Commit Message Format
-We use Conventional Commits. The format MUST be:
-`<type>: <description>`
+ใช้ Conventional Commits: `<type>: <description>`
 
-Types allowed:
-- `feat`: A new feature
-- `fix`: A bug fix
-- `docs`: Documentation only changes
-- `style`: Changes that do not affect the meaning of the code (white-space, formatting)
-- `refactor`: A code change that neither fixes a bug nor adds a feature
-- `perf`: A code change that improves performance
-- `test`: Adding missing tests or correcting existing tests
-- `chore`: Changes to the build process or auxiliary tools
+Types: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `chore`
 
-Example:
-`feat: add language toggle switch to dashboard header`
-`fix: prevent negative coin balance on fast double-clicks`
+ตัวอย่าง:
+- `feat: add category header + Thai glossary to bot captions`
+- `fix: align auto-post cron to 30-min slots`
 
 ## 2. Language
-- Commit messages MUST be in English.
-- Keep them concise but descriptive.
+- Commit message เป็นภาษาอังกฤษ สั้นแต่ชัดเจน
+- กรณีแก้หลายเรื่อง ให้สรุปใน body (ใช้ `-m` หลายบรรทัด)
 
 ## 3. .gitignore Rules & Tracking
-- **Never commit secrets:** Ensure `.env`, `.env.local`, and any credential files are NEVER committed. Always verify they are in `.gitignore` before proposing a commit.
-- **Dependencies & Build:** Do not commit `node_modules/`, `.next/`, or build artifacts.
-- **Agent Rules:** The `.agents/` folder and `CLAUDE.md` **SHOULD** be committed to the repository. This ensures all developers and AI agents working on this project share the exact same context. Do NOT add them to `.gitignore`.
+- **ห้าม commit secret:** `.env`, `.env.local`, credential ใดๆ ต้องอยู่ใน `.gitignore` เสมอ
+- อย่า commit `node_modules/`, `.next/`, build artifacts (เช่น `tsconfig.tsbuildinfo`)
+- `.agents/` **ควร** commit ขึ้น repo (เพื่อให้ทุก agent/developer เห็น context เดียวกัน) — อย่าใส่ใน `.gitignore`
+
+## 4. การ push
+- branch หลัก: `main` → remote `origin` (https://github.com/kidakorn/thekop-bot.git)
+- push แล้ว Vercel จะ auto-deploy

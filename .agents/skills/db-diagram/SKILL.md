@@ -1,35 +1,41 @@
-# DATABASE DIAGRAM SKILLS — Devakorn Creator AI
+# DATABASE DIAGRAM SKILLS — The Kop Bot
 
-> Guidelines for visualizing database structures and schema changes.
+> แนวทาง visualize โครงสร้าง DB และการเปลี่ยน schema
 
 ---
 
 ## 1. Schema Visualization Requirement
-- **Always Visualize Changes:** Whenever you propose a change to the database schema (adding tables, modifying relations, adding columns), you MUST provide a Database Diagram to the user.
-- **Format:** Use **Mermaid.js** ER Diagram syntax (`erDiagram`).
+- เมื่อเสนอการเปลี่ยน schema (เพิ่มตาราง/field/relation) ต้องแสดง **Database Diagram** ให้ผู้ใช้
+- Format: **Mermaid.js** ER Diagram (`erDiagram`)
 
 ## 2. Mermaid ER Diagram Rules
-- **Syntax:** Ensure relationships are clearly defined (One-to-One, One-to-Many, Many-to-Many).
-- **Attributes:** Include primary keys (`PK`), foreign keys (`FK`), and core data types in the diagram.
-- **Clarity:** Keep the diagram focused on the tables being modified and their immediate relations. Do not render the entire database if you are only modifying one or two tables.
+- ระบุ relation ชัดเจน (1-1, 1-หลาย, หลาย-หลาย)
+- ใส่ PK, FK และ core data types
+- วาดเฉพาะตารางที่เกี่ยวข้อง ไม่ต้องวาดทั้ง DB
 
-### Example Syntax:
+### ตัวอย่าง (The Kop Bot)
 ```mermaid
 erDiagram
-    User ||--o{ Transaction : "makes"
-    User {
-        string id PK
-        string email
-        int coinBalance
-    }
-    Transaction {
+    User ||--o{ Post : "creates"
+    User ||--o| PageSetting : "has"
+    User ||--o{ RssSource : "owns"
+    User ||--o{ AffiliateClick : "tracks"
+    Post {
         string id PK
         string userId FK
-        int amount
-        string type
+        string title
+        string content
+        string status
+        string fbPostId
+    }
+    PageSetting {
+        string id PK
+        string userId FK
+        string pageAccessToken
+        string newsSchedule
     }
 ```
 
 ## 3. Review Process
-- Before executing a migration or writing ORM schema code, present the Mermaid diagram in your response.
-- Wait for the user to approve the conceptual diagram before generating the actual database schema code.
+- ก่อนรัน migration หรือเขียน schema code ให้แสดง Mermaid diagram ก่อน
+- รอผู้ใช้ approve ก่อนลงมือเขียนโค้ด schema จริง

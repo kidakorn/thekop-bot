@@ -1,19 +1,29 @@
-# DATABASE SKILLS (PostgreSQL) — Devakorn Creator AI
+# DATABASE SKILLS (PostgreSQL + Prisma) — The Kop Bot
 
-> Strict guidelines for interacting with PostgreSQL.
+> แนวทางจัดการฐานข้อมูล PostgreSQL (Neon) ผ่าน Prisma
 
 ---
 
 ## 1. Schema & Migrations
-- **Schema Source:** Always refer to the central schema file (e.g., `prisma/schema.prisma` or Drizzle schema) when writing queries.
-- **Migrations:** Do NOT run database migrations (like `migrate dev` or `db push`) automatically without asking the user first, to prevent accidental data loss.
-- **Naming Conventions:** Use `camelCase` for model/table fields. Tables should be plural (e.g., `users`, `transactions`).
+- **Schema Source:** `prisma/schema.prisma` เป็นไฟล์เดียวที่ใช้
+- Models: `User`, `Account`, `Session`, `VerificationToken`, `Post`, `PageSetting`, `RssSource`, `AffiliateClick`, `Setting`
+- **Migrations:** ห้ามรัน migration (`migrate dev` / `db push`) อัตโนมัติโดยไม่ถามผู้ใช้ก่อน (กันข้อมูลหาย)
+- Naming: ใช้ `camelCase` สำหรับ field, table เป็น plural (`users`, `posts`, `page_settings`)
 
-## 2. Query Performance
-- **N+1 Problem:** Avoid querying inside loops. Use proper JOINs or `include`/`with` relational queries provided by the ORM.
-- **Indexing:** If you are adding a feature that searches or filters by a specific column (e.g., `userId`, `createdAt`), suggest adding an index (`@@index`) to that column.
-- **Connection Pooling:** In serverless environments (Next.js API routes), ensure you are using a single database client instance to prevent connection exhaustion.
+## 2. การเข้าถึง DB ในแอพ
+- ใช้ Prisma client ตัวเดียวจาก `lib/db.ts` (`import prisma from '@/lib/db'`)
+- `lib/db.ts` ใช้ `@prisma/adapter-pg` + `pg` Pool (connection pooling สำหรับ serverless)
+- บอท (`server/bot/run.mjs`) สร้าง Prisma client เอง (แยกจากแอพ เพราะรันเป็น Node process บน GitHub Actions)
 
-## 3. Data Integrity & Transactions
-- **Transactions:** When performing operations that modify multiple tables (e.g., deducting coins AND inserting an AI generation record), ALWAYS use a database transaction. If one fails, both must rollback.
-- **Soft Deletes:** Prefer soft deletes (e.g., setting `deletedAt` = `now()`) over hard deleting records, especially for financial or generation logs.
+## 3. Query Performance
+- หลีกเลี่ยง N+1: อย่า query ใน loop ถ้าจำเป็น (บางจุดเดิมมี แต่พยายามอย่าเพิ่ม)
+- `Post`, `RssSource`, `AffiliateClick` ผูกกับ `userId` — ถ้าเพิ่มการค้นหา/กรอง ให้พิจารณา index (`@@index`)
+
+## 4. Data Integrity & Transactions
+- เมื่อแก้หลายตารางพร้อมกัน (เช่น `/api/settings` ลบ + สร้าง `RssSource` ใหม่) ใช้ `prisma.$transaction`
+- `Setting` เป็น key-value table (`key`, `value`) — ใช้เก็บค่าระบบ เช่น `last_bot_run` (สถานะรันบอท)
+
+## 5. ข้อควรรู้
+- `Post.status` เป็น enum: `PENDING | POSTED | FAILED | SKIPPED`
+- `PageSetting` เก็บ `pageAccessToken` แบบ**เข้ารหัส** (AES-256-GCM) — ห้ามเก็บ plaintext
+- `AffiliateClick` ใช้ track การคลิก affiliate link

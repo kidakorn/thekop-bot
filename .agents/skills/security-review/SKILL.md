@@ -1,20 +1,29 @@
-# SECURITY & SECRETS SKILLS — Devakorn Creator AI
+# SECURITY & SECRETS SKILLS — The Kop Bot
 
-> CRITICAL RULES regarding project security, secrets, and environment variables.
+> กฎ CRITICAL เรื่องความปลอดภัย, secret, และ environment variables
 
 ---
 
-## 1. DO NOT TOUCH SECRET FILES
-- **NEVER** read, modify, or output the contents of `.env`, `.env.local`, `.env.production`, or any file containing API keys/secrets.
-- If the user asks you to modify an environment variable, tell them to do it manually. Do NOT write the command to `cat` or `echo` into `.env` files.
-- Treat `nextauth.secret`, database connection strings, and AI API keys as highly confidential.
+## 1. ห้ามแตะไฟล์ secret
+- **ห้าม** อ่าน/แก้/แสดงเนื้อหาของ `.env`, `.env.local`, `.env.production` หรือไฟล์ที่มี API key
+- ถ้าต้องแก้ env ให้บอกผู้ใช้ทำเอง อย่า echo/cat ค่า secret ลงไฟล์
+- ใช้ `.env.example` เป็นแม่แบบ (ไม่มี secret จริง) — **ห้าม** commit `.env` (อยู่ใน `.gitignore` แล้ว)
 
-## 2. API Security
-- **Authentication Check:** Ensure every sensitive API route uses NextAuth session checking.
-- **Authorization Check:** Check `isBanned` state before processing any AI generation request. Do not allow generations if banned.
-- **Data Leakage:** Ensure API responses only return necessary fields to the client. Do NOT return full user objects that might contain passwords, tokens, or sensitive internal IDs.
+## 2. Facebook Token Security
+- Page Access Token ถูกเข้ารหัส **AES-256-GCM** ก่อนเก็บลง DB (`lib/crypto.ts` ใช้ `encryptToken()`)
+- คีย์ได้จาก `NEXTAUTH_SECRET` (scrypt) — **ห้าม** ใช้ fallback key แบบ hardcode
+- `/api/settings` จะคืน token แบบ masked (`EAAC********`) ไม่งั้นไม่คืนค่าจริง
 
-## 3. Input Validation
-- Prevent Injection: Always validate and sanitize user inputs before sending them to the database or external APIs.
-- Use `zod` for strict schema validation on all POST/PUT/PATCH endpoints.
-- **Coin System Integrity:** Ensure coin deduction logic happens securely on the server-side, never trust a client-side "cost" parameter.
+## 3. API Security
+- ทุก API route ที่ sensitive ต้องเช็ค NextAuth session ก่อน (`const session = await auth()`)
+- ห้ามคืน field ที่ไม่จำเป็น (เช่น token, password) ไปให้ client
+- `/api/register` ถูกปิดโดย default (ต้องตั้ง `ALLOW_REGISTRATION=true`)
+
+## 4. Input Validation
+- Validate + sanitize input ก่อนส่งต่อ DB หรือ Facebook API
+- อย่าเชื่อค่า cost/สิทธิ์จากฝั่ง client
+
+## 5. Secrets ที่ต้องตั้ง (สำหรับผู้ใช้)
+- `DATABASE_URL`, `NEXTAUTH_SECRET` → ตั้งทั้งใน Vercel Env + GitHub Actions Secrets (บอทใช้)
+- `GITHUB_PAT`, `GOOGLE_CLIENT_ID/SECRET` → ตั้งตามการใช้งาน
+- ดูคู่มือ rotate secret ใน `README.md`

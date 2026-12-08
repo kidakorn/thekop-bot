@@ -1,20 +1,29 @@
-# CODE REVIEW SKILLS — Devakorn Creator AI
+# CODE REVIEW SKILLS — The Kop Bot
 
-> AI Code Review Guidelines. Read this before reviewing or refactoring code.
+> อ่านก่อน review หรือ refactor โค้ด
 
 ---
 
 ## 1. Review Principles
-- **Functionality First:** Does the code solve the problem without breaking existing features?
-- **Readability:** Is the code clean, well-named, and easy to maintain? 
-- **No Over-Engineering:** Avoid creating overly complex abstractions unless necessary.
+- **Functionality First:** โค้ดแก้ปัญหาโดยไม่พังของเดิมหรือไม่
+- **Readability:** สะอาด ตั้งชื่อดี ดูแลง่าย
+- **No Over-Engineering:** อย่า abstract ซับซ้อนเกินจำเป็น
 
-## 2. Next.js App Router specific checks
-- **Client vs Server Components:** Ensure `"use client"` is only used when strictly required (hooks, event listeners). If a component doesn't need interactivity, it should be a Server Component.
-- **Data Fetching:** Are we using SWR for client-side fetching correctly? Are mutations optimistic where applicable?
-- **Translations:** Did the author hardcode strings? Flag any hardcoded Thai or English strings in the UI. They must use the `useLanguage` hook.
+## 2. Next.js App Router Specific
+- `"use client"` ใช้เฉพาะเมื่อจำเป็น (hooks/event/browser API)
+- ตรวจว่า SWR ใช้ถูก + `mutate()` เมื่อข้อมูลเปลี่ยน
+- ตรวจว่าข้อความ UI ไม่ hardcode แบบไม่สม่ำเสมอ (UI เป็นไทยหลัก)
 
-## 3. Performance & Clean Code
-- **Unused Imports:** Remove unused variables and imports.
-- **Component Size:** If a file exceeds 300 lines, suggest breaking it down into smaller sub-components.
-- **Console Logs:** Ensure no `console.log()` statements are left in production-ready code (except `console.error` for caught exceptions).
+## 3. Bot Code (`server/bot/run.mjs`) Specific
+- ไฟล์ `.mjs` ใช้ **tabs** indent (อย่าเปลี่ยนเป็น spaces ปนกัน)
+- external call (RSS/แปล/FB/โหลดรูป) ต้องมี timeout + try/catch + fallback
+- caption ต้องผ่าน `cleanupText()` + `applyGlossary()` (ภาษาไทย)
+
+## 4. Performance & Clean Code
+- ลบ import/ตัวแปรที่ไม่ได้ใช้
+- ไฟล์ใหญ่เกิน 300 บรรทัด → พิจารณา split (แต่ `run.mjs` ใหญ่โดยธรรมชาติ — อย่าฝืน split ถ้าไม่คุ้ม)
+- ไม่ทิ้ง `console.log()` ใน production code (ยกเว้น `console.error` สำหรับ error)
+
+## 5. Security
+- ตรวจว่าไม่มีการ hardcode secret, fallback key, หรือ token จริงในโค้ด
+- ตรวจ API route เช็ค `auth()` ทุก endpoint ที่ protected

@@ -1,24 +1,25 @@
-# TESTING SKILLS — Devakorn Creator AI
+# TESTING SKILLS — The Kop Bot
 
-> Strict guidelines for writing, maintaining, and organizing tests.
+> แนวทางเขียน/ดูแล test
 
 ---
 
 ## 1. Testing Philosophy & Scope
-- **Critical Paths First:** The absolute highest priority for testing is the Coin Deduction logic, Wallet Balance, and User Authentication flows.
-- **Unit Tests (`*.test.ts`):** Write unit tests for standalone utility functions (e.g., currency formatters, date parsers). Avoid testing implementation details; test inputs and outputs.
-- **Component Tests (`*.test.tsx`):** Use React Testing Library. Do not test Tailwind classes. Test that elements render correct text, respect bilingual context (`useLanguage`), and trigger correct `onClick` events.
+- **Critical Paths First:** บอท (`server/bot/run.mjs`) + API auth + การ save settings
+- Unit tests (`*.test.ts`): test ฟังก์ชันเดี่ยว (เช่น `getNewsCategory()`, `cleanupText()`, `applyGlossary()`, `buildCaption()`)
+- Component tests (`*.test.tsx`): ใช้ React Testing Library — test การ render ข้อความ + trigger `onClick`
 
 ## 2. Naming & Organization
-- Place test files next to the files they are testing (e.g., `Button.tsx` -> `Button.test.tsx`), OR in a dedicated `__tests__` folder.
-- **Naming Conventions:** Use clear `describe` and `it` blocks.
-  - Pattern: `it('should [expected behavior] when [condition]')`
-  - Example: `it('should deduct 10 coins when the generate button is clicked')`
+- วาง test ใกล้ไฟล์ที่ test (เช่น `Button.tsx` → `Button.test.tsx`) หรือใน `__tests__/`
+- Pattern: `it('should [expected] when [condition]')`
 
 ## 3. Mocking & External Services
-- **Mock External APIs:** NEVER call real AI APIs (like OpenAI, Replicate, or Stripe) during automated tests. Always mock the HTTP responses using `jest.mock` or MSW (Mock Service Worker).
-- **Database Testing:** Do not pollute the development database. Use a dedicated test database (e.g., SQLite in-memory or a separate Postgres test instance) or mock the ORM client.
+- **ห้าม** เรียกของจริงตอน test: mock `google-translate-api-x`, Facebook Graph API, RSS fetch, และ Prisma
+- ใช้ `jest.mock` หรือ MSW
 
-## 4. End-to-End (E2E) Testing
-- If using Playwright/Cypress, ensure you test the full user journey: Login -> Check Balance -> Generate Content -> Verify Balance Deduction.
-- Use `data-testid` attributes on critical UI elements to select them robustly in E2E tests, rather than relying on brittle CSS selectors.
+## 4. End-to-End (E2E)
+- ถ้าใช้ Playwright/Cypress ให้ test journey หลัก: Login → ตั้งค่า Settings → ดู Dashboard/Post History
+- ใช้ `data-testid` บน element สำคัญ แทน CSS selector ที่เปราะ
+
+## 5. ข้อควรรู้
+- `server/bot/run.mjs` เป็น `.mjs` (ESM, tabs, ไม่มี TS) — test ฟังก์ชันแยกต้อง refactor ออกมาเป็น module ก่อน หรือ test ผ่าน integration

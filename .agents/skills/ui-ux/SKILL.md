@@ -1,27 +1,24 @@
-# UI & UX SKILLS — Devakorn Creator AI
+# UI & UX SKILLS — The Kop Bot
 
-> This file contains strict design rules for AI agents to follow.
+> กฎการออกแบบ UI ที่ AI agent ต้องปฏิบัติตาม
 
 ---
 
-## 1. Aesthetic & Color Rules
-The app uses a specific theme defined in `client/src/app/globals.css`. We use Tailwind CSS v4 with DaisyUI.
-**Strictly use these predefined color tokens:**
-- `primary-red` (#D90429) / `daisy-primary` - Main accent color (e.g. CTA buttons)
-- `secondary-red` (#EF233C) / `daisy-secondary` - Secondary accent
-- `dark-bg` (#2B2D42) - Main dark background / dark text
-- `text-main` (#2B2D42) - Default body text color
-- `base-100` (#FFFFFF) / `base-200` / `base-300` - DaisyUI base background shades
+## 1. สี & Theme
+- Theme อยู่ใน `app/globals.css` ใช้ Tailwind CSS v4 + daisyUI
+- **สีหลัก:** `#C8102E` (แดง Liverpool), สีรอง `#EF233C`
+- ใช้ CSS variables ที่ประกาศไว้: `--bg-main`, `--bg-card`, `--bg-hover`, `--text-main`, `--text-strong`, `--text-muted`, `--border-main` ฯลฯ
+- **ห้าม** ใช้สี generic (`bg-blue-500` ฯลฯ) อย่างไม่จำเป็น — ใช้ตัวแปร theme หรือสีแดงหลัก
 
-**Rule:** Do NOT use generic colors like `bg-blue-500` or `text-gray-900`. Always map to the project's custom theme variables or DaisyUI semantic colors.
+## 2. Component Design
+- ใช้ `lucide-react` สำหรับไอคอน (อย่า import SVG แบบสุ่ม)
+- Loading state: ปุ่มที่เรียก API ต้องมีสถานะ loading/disabled
+- ห้ามใช้ placeholder image (via.placeholder.com) — ถ้าไม่มีรูปให้ render fallback
 
-## 2. Component Design (DaisyUI)
-- **DaisyUI First:** Leverage DaisyUI components (e.g., `btn btn-primary`, `card`, `input input-bordered`) before building raw Tailwind components from scratch.
-- **No Emojis:** Do not use emojis anywhere in the UI or code.
-- **Icons:** Always use `lucide-react` for icons. Do not import random SVG files unless necessary.
-- **Loading States:** Every button that triggers an API call MUST have a loading state (e.g., showing a spinner using `<span className="loading loading-spinner"></span>` and disabling the button).
-- **Placeholders:** Never use generic image placeholders (e.g., `via.placeholder.com`). If an image is missing, render a fallback UI using `lucide-react` icons.
+## 3. ข้อความภาษา
+- UI หลักเป็น**ภาษาไทย** (มี label ภาษาอังกฤษปนบ้างตามของเดิม) — **ไม่มี** ระบบ translation key
+- ข้อความที่แสดงผลข่าว (caption) ให้ใส่หัวโพสต์ + เนื้อหาที่อ่านจบในตัว (ดู `buildCaption()` ใน run.mjs)
 
-## 3. Bilingual Support
-- Text must NEVER be hardcoded. Always use the translation key system.
-- Ensure that the UI does not break if English text is longer than Thai text. Use flexible widths and truncation (`truncate`, `line-clamp-2`) where necessary.
+## 4. Responsive
+- รองรับทุกขนาด: ใช้ breakpoints `1024px / 768px / 480px` ใน `globals.css`
+- ตรวจว่า layout ไม่ล้นบนมือถือ/แท็บเล็ต (grid ต้องย่อ 1 คอลัมน์, topbar ต้องไม่ overflow)

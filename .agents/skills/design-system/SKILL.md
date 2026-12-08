@@ -1,36 +1,30 @@
-# DESIGN SYSTEM SKILLS — Devakorn Creator AI
+# DESIGN SYSTEM SKILLS — The Kop Bot
 
-> Strict guidelines for spacing, typography, and component states.
+> แนวทาง spacing, typography, และ component states
 
 ---
 
 ## 1. Spacing & Layout
-- **Grid & Flexbox:** Always use Flexbox (`flex`) or CSS Grid (`grid`) for layout. Avoid absolute positioning unless necessary.
-- **Consistent Gaps:** Use consistent spacing tokens: `gap-2` (8px), `gap-4` (16px) for normal spacing, and `gap-6` or `gap-8` for larger sections.
-- **Padding:** Use `p-4` or `p-6` for cards and panels.
-- **Container Widths:** Ensure content does not stretch infinitely on large screens. Use `max-w-7xl` or similar constraints with `mx-auto` for main content areas.
+- ใช้ Flexbox (`flex`) หรือ CSS Grid (`grid`) ในการจัด layout
+- ใช้ gap สม่ำเสมอ: `gap-2` (8px), `gap-4` (16px), `gap-6`/`gap-8` (ส่วนใหญ่)
+- การ์ด/panel ใช้ `p-4` หรือ `p-6` (หรือ inline style ตามของเดิม)
 
 ## 2. Typography
-- **Font Family:** The default font is 'Inter'. Do not override it unless specifically requested.
-- **Headings:**
-  - H1: `text-3xl font-bold` or `text-4xl font-extrabold`
-  - H2: `text-2xl font-semibold`
-  - H3: `text-xl font-medium`
-- **Body Text:** Use `text-base` or `text-sm` for standard content. Use `text-text-main` or DaisyUI base text color.
+- Font หลัก: `'Inter'` (ประกาศใน `app/globals.css`)
+- Headings: ใช้ fontWeight 700-800 (ดู `.page-header-title`, `.table-card-title`)
+- Body: `text-sm` (13-14px) เป็นหลัก
 
-## 3. Borders & Shadows (Depth)
-- **Rounded Corners:** Modern UI uses softer corners. Use `rounded-xl` or `rounded-2xl` for large cards/modals, and `rounded-lg` for buttons/inputs.
-- **Shadows:** Use subtle shadows for depth in the dark theme context (e.g., `shadow-md` or `shadow-lg`). Avoid harsh, unnatural shadows.
-- **Borders:** When separating content, use a subtle border like `border border-base-300` or `border-white/10`.
+## 3. Borders & Shadows
+- มุมโค้ง: `rounded-xl`/`rounded-2xl` สำหรับการ์ด, `rounded-lg` สำหรับปุ่ม/input
+- ใช้ shadow บางๆ (`0 1px 3px rgba(0,0,0,0.04)`) และ border `var(--border-main)`/`var(--border-light)`
 
-## 4. Component States (Interaction)
-Every interactive element MUST have defined states:
-- **Hover (`hover:`):** Slightly lighten/darken the background, or add a subtle transform (`hover:-translate-y-0.5`).
-- **Focus (`focus:` / `focus-visible:`):** Ensure keyboard accessibility with focus rings (e.g., `focus-visible:ring-2 focus-visible:ring-primary-red`).
-- **Disabled (`disabled:`):** Lower opacity (`opacity-50`) and set cursor to `cursor-not-allowed`.
-- **Active (`active:`):** Scale down slightly (`active:scale-95`) to give tactile feedback.
+## 4. Component States
+ทุก element ที่ interactive ต้องมี states:
+- **Hover:** เปลี่ยน background เล็กน้อย (ใช้ `var(--bg-hover)`)
+- **Disabled:** `opacity-50` + `cursor-not-allowed`
+- **Active:** `transform: scale(0.97)`
 
-## 5. Responsive Design (Mobile-First)
-- Build for mobile first by default.
-- Use `md:` and `lg:` prefixes to adjust layouts for tablets and desktops.
-- Example: Stack items vertically on mobile (`flex-col`), then side-by-side on desktop (`md:flex-row`).
+## 5. Responsive (Mobile-First)
+- Build mobile-first
+- ใช้ breakpoints `1024px / 768px / 480px` (ดู `globals.css`)
+- Grid หลายคอลัมน์ต้องย่อเป็น 1 คอลัมน์บนมือถือ

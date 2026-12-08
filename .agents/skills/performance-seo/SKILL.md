@@ -1,19 +1,21 @@
-# PERFORMANCE & SEO SKILLS — Devakorn Creator AI
+# PERFORMANCE & SEO SKILLS — The Kop Bot
 
-> Guidelines for making the app fast and search-engine friendly.
+> แนวทางให้แอพเร็ว + SEO ดี
 
 ---
 
-## 1. Next.js Image Optimization
-- **Always use `<Image />`:** Never use the standard HTML `<img>` tag for local or remote assets. Always use `next/image` to prevent unoptimized loading.
-- **Sizing:** Provide exact `width` and `height`, or use `fill` with a relative parent container to prevent Cumulative Layout Shift (CLS).
-- **Remote Domains:** If fetching images from AI APIs, ensure the remote host domain is configured in `next.config`.
+## 1. Image Optimization
+- โค้ดเดิมใช้ `<img>` ตรงๆ ในบางที่ (favicon, avatar) — ถ้าเป็นรูปสำคัญให้พิจารณา `next/image`
+- รูปที่บอทสร้างใช้ `sharp` ฝั่ง server (1080×1080, quality 90)
 
 ## 2. SEO & Metadata (App Router)
-- **Metadata API:** Use Next.js 14 Metadata API (`export const metadata: Metadata = {}`) in `page.tsx` or `layout.tsx`.
-- **Dynamic Metadata:** For pages like user profiles or public galleries, use `export async function generateMetadata()`.
-- **Multi-language SEO:** If applicable, ensure `<html>` lang attributes update or alternate canonical links are present.
+- Metadata หลักอยู่ที่ `app/layout.tsx` (`export const metadata`)
+- Dashboard/Login เป็นแอพ internal (login-protected) — SEO ไม่ใช่ประเด็นหลัก
 
 ## 3. Bundle Size
-- **Avoid Heavy Libraries:** Do not install massive libraries (like `lodash` or `moment`) if a lightweight alternative exists (like native JS or `date-fns`).
-- **Dynamic Imports:** For heavy components (like complex charts or video players), use `next/dynamic` to load them only when needed on the client.
+- หลีกเลี่ยง lib หนัก (ใช้ `date-fns` ไม่ใช่ `moment`)
+- Chart ใช้ `recharts` (โหลดเฉพาะหน้าที่ใช้ Analytics/Affiliate)
+
+## 4. Data Fetching
+- ใช้ SWR `refreshInterval` (posts/stats 30s) — อย่า poll ถี่เกินจำเป็น
+- API route ควร query เฉพาะ field ที่ต้องใช้ (`select`)
