@@ -87,6 +87,8 @@ body {
    MAIN CONTENT
 ═══════════════════════════════════════ */
 .main-content {
+  flex: 1 1 auto;
+  min-width: 0;
   margin-left: var(--sidebar-w);
   min-height: 100vh;
   background: var(--bg-main);
@@ -170,6 +172,19 @@ body {
   padding: 20px 24px;
 }
 
+/* ── Split grid (main column + side column) ── */
+.split-grid {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 20px;
+}
+
+@media (max-width: 1024px) {
+  .split-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 @import './styles/cards.css';
 @import './styles/table.css';
 /* ═══════════════════════════════════════
@@ -178,6 +193,11 @@ body {
 @media (max-width: 1024px) {
   .stats-grid {
     grid-template-columns: repeat(2, 1fr);
+  }
+
+  /* Hide topbar extras (clock, post count) on tablet where space is tight */
+  .topbar-hide-tablet {
+    display: none !important;
   }
 }
 
@@ -225,7 +245,7 @@ body {
 
 @media (max-width: 480px) {
   .stats-grid {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(1, 1fr);
   }
 
   .topbar-title {

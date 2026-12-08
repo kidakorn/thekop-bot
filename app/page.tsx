@@ -12,6 +12,7 @@ import { useSettings } from '../hooks/useSettings'
 import Sidebar from '../components/layout/Sidebar'
 import Topbar from '../components/layout/Topbar'
 import StatsCards from '../components/dashboard/StatsCards'
+import BotStatus from '../components/dashboard/BotStatus'
 import PerformanceChart from '../components/dashboard/PerformanceChart'
 import PostHistory from '../components/dashboard/PostHistory'
 import RssFeedsTab from '../components/feeds/RssFeedsTab'
@@ -29,7 +30,7 @@ import { Post } from '../types'
 export type ActivePage = 'dashboard' | 'feeds' | 'analytics' | 'settings' | 'affiliate'
 
 export default function DashboardPage() {
-  const { data: session, status } = useSession({ required: true })
+  const { data: session, status } = useSession()
 
   const [collapsed, setCollapsed] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
@@ -52,6 +53,13 @@ export default function DashboardPage() {
   } = usePosts()
 
   const { RSS_FEEDS, activeSchedules, mutateSettings } = useSettings()
+
+  // Redirect to login when the session expires in-page (e.g. after the token ages out)
+  useEffect(() => {
+    if (status === 'unauthenticated') {
+      window.location.href = '/login'
+    }
+  }, [status])
 
   // Real-time clock
   useEffect(() => {
@@ -189,9 +197,10 @@ export default function DashboardPage() {
               transition={{ duration: 0.2 }}
               className="page-body"
             >
+              <BotStatus />
               <StatsCards stats={stats} totalPostedToday={totalPostedToday} />
 
-              <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '2fr 1fr', gap: 20 }}>
+              <div className="split-grid">
                 <PostHistory
                   isMobile={isMobile}
                   posts={posts}
@@ -244,7 +253,6 @@ export default function DashboardPage() {
                 totalPostedToday={totalPostedToday}
                 activeSchedules={activeSchedules}
                 chartData={chartData}
-                isMobile={isMobile}
               />
             </motion.div>
           )}
@@ -258,7 +266,7 @@ export default function DashboardPage() {
               transition={{ duration: 0.2 }}
               className="page-body"
             >
-              <SettingsTab isMobile={isMobile} showToast={showToast} />
+              <SettingsTab showToast={showToast} />
             </motion.div>
           )}
 

@@ -5,6 +5,9 @@ import { useRouter } from 'next/navigation'
 
 export default function LoginPage() {
   const router = useRouter()
+  // Hide the "register" tab by default (single-owner bot).
+  // Set NEXT_PUBLIC_ALLOW_REGISTRATION=true to show it again.
+  const ALLOW_REGISTRATION = process.env.NEXT_PUBLIC_ALLOW_REGISTRATION === 'true'
   const [mode, setMode] = useState<'login' | 'register'>('login')
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
@@ -47,7 +50,7 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col items-center justify-center p-4 selection:bg-red-500/20">
+    <div className="min-h-screen bg-gray-50 flex flex-col items-center justify-center p-4 selection:bg-red-500/20 overflow-x-hidden">
       {/* Very soft ambient background glow */}
       <div className="absolute top-10 left-1/2 -translate-x-1/2 w-[600px] h-[300px] bg-red-100 rounded-full blur-[100px] pointer-events-none opacity-60" />
 
@@ -75,15 +78,19 @@ export default function LoginPage() {
               เข้าสู่ระบบ
               {mode === 'login' && <div className="absolute bottom-0 left-0 right-0 h-[2px] bg-red-600 rounded-t-full" />}
             </button>
-            <div className="w-4" />
-            <button
-              onClick={() => { setMode('register'); setError('') }}
-              className={`pb-2 text-sm font-medium transition-all relative ${mode === 'register' ? 'text-gray-900' : 'text-gray-400 hover:text-gray-600'
-                }`}
-            >
-              สร้างบัญชีใหม่
-              {mode === 'register' && <div className="absolute bottom-0 left-0 right-0 h-[2px] bg-red-600 rounded-t-full" />}
-            </button>
+            {ALLOW_REGISTRATION && (
+              <>
+                <div className="w-4" />
+                <button
+                  onClick={() => { setMode('register'); setError('') }}
+                  className={`pb-2 text-sm font-medium transition-all relative ${mode === 'register' ? 'text-gray-900' : 'text-gray-400 hover:text-gray-600'
+                    }`}
+                >
+                  สร้างบัญชีใหม่
+                  {mode === 'register' && <div className="absolute bottom-0 left-0 right-0 h-[2px] bg-red-600 rounded-t-full" />}
+                </button>
+              </>
+            )}
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-4">

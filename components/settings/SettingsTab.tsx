@@ -4,11 +4,10 @@ import { useSettings } from '../../hooks/useSettings'
 import TutorialModal from './TutorialModal'
 
 interface SettingsTabProps {
-  isMobile: boolean
   showToast: (msg: string, type: 'success' | 'error') => void
 }
 
-export default function SettingsTab({ isMobile, showToast }: SettingsTabProps) {
+export default function SettingsTab({ showToast }: SettingsTabProps) {
   const {
     settingsData, mutateSettings,
     editedPageId, setEditedPageId,
@@ -342,7 +341,7 @@ export default function SettingsTab({ isMobile, showToast }: SettingsTabProps) {
       </div>
 
       {/* Scheduler settings card */}
-      <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: 20, marginBottom: 20 }}>
+      <div style={{ marginBottom: 20 }}>
         {/* News Schedule Card */}
         <div className="table-card" style={{ padding: 24 }}>
           <h3 style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-strong)', marginBottom: 6, display: 'flex', alignItems: 'center', gap: 8 }}>

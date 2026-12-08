@@ -4,6 +4,12 @@ import { prisma } from '@/lib/db'
 
 export async function POST(req: NextRequest) {
   try {
+    // Registration is disabled by default (single-owner bot).
+    // Set ALLOW_REGISTRATION=true to re-enable public sign-up.
+    if (process.env.ALLOW_REGISTRATION !== 'true') {
+      return NextResponse.json({ error: 'การสมัครสมาชิกถูกปิดใช้งาน' }, { status: 410 })
+    }
+
     const { name, email, password } = await req.json()
 
     if (!name || !email || !password) {

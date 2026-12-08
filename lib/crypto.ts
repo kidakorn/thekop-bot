@@ -4,7 +4,8 @@ const ALGORITHM = 'aes-256-gcm'
 
 // Use NEXTAUTH_SECRET as the base for the encryption key
 function getKey() {
-  const secret = process.env.NEXTAUTH_SECRET || 'fallback_secret_for_development_only_123'
+  const secret = process.env.NEXTAUTH_SECRET
+  if (!secret) throw new Error('NEXTAUTH_SECRET is not set in environment variables')
   // Derive a robust 32-byte key using scrypt
   return crypto.scryptSync(secret, 'salt', 32)
 }

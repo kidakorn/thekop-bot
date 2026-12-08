@@ -13,10 +13,9 @@ interface AnalyticsTabProps {
   totalPostedToday: number
   activeSchedules: { time: string; label: string; isReel: boolean; cron: string }[]
   chartData: { date: string; POSTED: number; PENDING: number; FAILED: number }[]
-  isMobile: boolean
 }
 
-export default function AnalyticsTab({ stats, totalPostedToday, activeSchedules, chartData, isMobile }: AnalyticsTabProps) {
+export default function AnalyticsTab({ stats, totalPostedToday, activeSchedules, chartData }: AnalyticsTabProps) {
   return (
     <>
       {/* Page Header */}
@@ -103,7 +102,7 @@ export default function AnalyticsTab({ stats, totalPostedToday, activeSchedules,
         </div>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '2fr 1fr', gap: 20 }}>
+      <div className="split-grid">
         {/* Chart */}
         <div className="table-card">
           <div className="table-card-header">

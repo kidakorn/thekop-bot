@@ -11,6 +11,7 @@ import sharp from 'sharp'
 import { fileURLToPath } from 'url'
 import path from 'path'
 import { readFile } from 'fs/promises'
+import { GLOSSARY } from './glossary.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const LOGO_PATH = path.join(__dirname, 'assets', 'LOGO.png')
@@ -19,7 +20,8 @@ const FONT_PATH = path.join(__dirname, 'assets', 'Prompt-Bold.ttf')
 const ALGORITHM = 'aes-256-gcm'
 
 function getKey() {
-	const secret = process.env.NEXTAUTH_SECRET || 'fallback_secret_for_development_only_123'
+	const secret = process.env.NEXTAUTH_SECRET
+	if (!secret) throw new Error('NEXTAUTH_SECRET is not set in environment variables')
 	return crypto.scryptSync(secret, 'salt', 32)
 }
 
@@ -160,6 +162,53 @@ function getNewsCategory(title) {
 	return 'LATEST NEWS'
 }
 
+// ─── Category Headers (emoji + Thai) ─────────────────────────────────────────
+const CATEGORY_HEADERS = {
+	'OFFICIAL!': { emoji: '🔴', th: 'ยืนยันอย่างเป็นทางการ' },
+	'HERE WE GO!': { emoji: '✅', th: 'ดีลใกล้ปิด' },
+	'BREAKING NEWS': { emoji: '🚨', th: 'ข่าวด่วน' },
+	'INJURY UPDATE': { emoji: '🏥', th: 'อัปเดตอาการบาดเจ็บ' },
+	'LATEST NEWS': { emoji: '📰', th: 'ข่าวล่าสุด' },
+}
+
+// ─── Text cleanup + Thai glossary ────────────────────────────────────────────
+function escapeRegex(str) {
+	return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+// Generic cleanup: strip RSS junk (Read more, URLs) and normalize whitespace
+function cleanupText(text) {
+	if (!text) return ''
+	let t = String(text)
+	t = t.replace(/\b(Read more|Continue reading|อ่านเพิ่มเติม|อ่านต่อ|อ่านรายละเอียดเพิ่มเติม)\b.*$/gi, '')
+	t = t.replace(/https?:\/\/\S+/g, '')
+	t = t.replace(/[ \t]+/g, ' ')
+	t = t.replace(/\s*\n\s*/g, '\n')
+	t = t.trim()
+	return t
+}
+
+// Fix Thai spelling of football terms / player names (applied after translation)
+function applyGlossary(text) {
+	if (!text) return text
+	let result = String(text)
+	const entries = Object.entries(GLOSSARY).sort((a, b) => b[0].length - a[0].length)
+	for (const [en, th] of entries) {
+		const hasSpace = /\s/.test(en)
+		const pattern = hasSpace
+			? new RegExp(escapeRegex(en), 'gi')
+			: new RegExp(`\\b${escapeRegex(en)}\\b`, 'gi')
+		result = result.replace(pattern, th)
+	}
+	return result
+}
+
+// Build the final Facebook caption: header + title + summary
+function buildCaption(category, title, summary) {
+	const header = CATEGORY_HEADERS[category] || CATEGORY_HEADERS['LATEST NEWS']
+	return `${header.emoji} ${header.th} (${category})\n━━━━━━━━━━━━━━━━━━\n${title}\n\n${summary}`
+}
+
 function wrapText(text, maxChars = 32) {
 	const words = text.split(' ')
 	const lines = []
@@ -264,7 +313,7 @@ async function processImage(imageUrl, engTitle = '', thTitle = '', addTextOnImag
 }
 
 // Post to Facebook Page
-async function postToFacebook(caption, link, imageUrl, rawTitle, pageSetting, dbPostId) {
+async function postToFacebook(caption, thTitle, link, imageUrl, rawTitle, pageSetting, dbPostId) {
 	const { pageId } = pageSetting
 	const pageAccessToken = decryptToken(pageSetting.pageAccessToken)
 
@@ -275,8 +324,6 @@ async function postToFacebook(caption, link, imageUrl, rawTitle, pageSetting, db
 	let fbPostId = null
 
 	if (pageSetting.postAsPhoto && imageUrl) {
-		// Extract Thai title from caption (it's the first line before \n\n)
-		const thTitle = caption.split('\n\n')[0] || rawTitle
 		// Process image: resize 1080×1080 + gradient + text + logo
 		const processedBuf = await processImage(imageUrl, rawTitle, thTitle, pageSetting.addTextOnImage)
 
@@ -413,34 +460,34 @@ async function runBotForUser(pageSetting, activeFeeds) {
 			return
 		}
 
-		let thaiSummary = latest.description
+		const category = getNewsCategory(latest.title)
+
+		let title = cleanupText(latest.title)
+		let summary = cleanupText(latest.description)
 
 		if (pageSetting.disableAi) {
 			console.log(`🤖 AI is disabled for User [${pageSetting.userId}]. Using raw English.`)
-			thaiSummary = `${latest.title}\n\n${latest.description.slice(0, 1000)}...`
 		} else {
 			console.log(`🤖 Translating using google-translate-api-x for User [${pageSetting.userId}]...`)
 			try {
 				const titleRes = await translate(latest.title, { to: 'th' })
 				const descRes = await translate(latest.description, { to: 'th' })
 
-				const translatedTitle = titleRes.text
-				let translatedDesc = descRes.text
-				translatedDesc = translatedDesc.slice(0, 1000) + (translatedDesc.length > 1000 ? '...' : '')
-
-				thaiSummary = `${translatedTitle}\n\n${translatedDesc}`
+				title = applyGlossary(cleanupText(titleRes.text))
+				summary = applyGlossary(cleanupText(descRes.text))
 			} catch (err) {
 				console.warn(`⚠️ Free translation failed for User [${pageSetting.userId}], falling back to raw English:`, err.message)
-				thaiSummary = `${latest.title}\n\n${latest.description.slice(0, 1000)}...`
 			}
 		}
+
+		const caption = buildCaption(category, title, summary)
 
 		// Save to DB with PENDING status
 		post = await prisma.post.create({
 			data: {
 				userId: pageSetting.userId,
 				title: latest.title,
-				content: thaiSummary,
+				content: caption,
 				link: latest.link,
 				status: 'PENDING',
 			},
@@ -449,7 +496,7 @@ async function runBotForUser(pageSetting, activeFeeds) {
 		const articleImageUrl = latest.image || await getArticleImage(latest.link)
 
 		console.log(`📢 Posting for User [${pageSetting.userId}]...`)
-		const fbPostId = await postToFacebook(thaiSummary, latest.link, articleImageUrl, latest.title, pageSetting, post.id)
+		const fbPostId = await postToFacebook(caption, title, latest.link, articleImageUrl, latest.title, pageSetting, post.id)
 
 		// Update status to POSTED
 		await prisma.post.update({
@@ -474,7 +521,7 @@ async function runBotForUser(pageSetting, activeFeeds) {
 	}
 }
 
-// Check if current hour has a schedule, and if we haven't posted in the last 50 minutes for this user
+// Check if we are currently inside a scheduled slot (Bangkok time) and haven't posted for it yet
 async function isScheduledTime(pageSetting) {
 	let newsTimes = ['08:00', '12:00', '16:00', '20:00']
 	if (pageSetting.newsSchedule) {
@@ -482,28 +529,44 @@ async function isScheduledTime(pageSetting) {
 	}
 
 	const now = new Date()
-	// Fix 1: Use safe UTC offset approach for reliable timezone formatting across Node versions
-	const bkkTime = new Date(now.getTime() + 7 * 60 * 60 * 1000)
-	const currentHour = bkkTime.getUTCHours().toString().padStart(2, '0')
+	// Bangkok is UTC+7 and has no daylight saving time
+	const bkkNow = new Date(now.getTime() + 7 * 60 * 60 * 1000)
+	const bkkHour = String(bkkNow.getUTCHours()).padStart(2, '0')
+	const bkkMinute = String(bkkNow.getUTCMinutes()).padStart(2, '0')
+	const currentMinutes = bkkNow.getUTCHours() * 60 + bkkNow.getUTCMinutes()
 
-	console.log(`🕐 Current Bangkok hour: ${currentHour}, Schedules: ${newsTimes.join(', ')}`)
+	console.log(`🕐 Current Bangkok time: ${bkkHour}:${bkkMinute}, Schedules: ${newsTimes.join(', ')}`)
 
-	// Check if this hour is in the schedule
-	const hasScheduleThisHour = newsTimes.some(t => t.startsWith(currentHour + ':'))
-	if (!hasScheduleThisHour) return false
+	// Find the most recent scheduled slot that started within the last 60 minutes
+	let latestSlot = null
+	for (const t of newsTimes) {
+		const [h, m] = t.split(':').map(Number)
+		if (Number.isNaN(h) || Number.isNaN(m)) continue
+		const slotMinutes = h * 60 + m
+		const diff = currentMinutes - slotMinutes
+		if (diff >= 0 && diff < 60) {
+			if (!latestSlot || slotMinutes > latestSlot.minutes) {
+				latestSlot = { time: t, minutes: slotMinutes, diff }
+			}
+		}
+	}
 
-	// Check if we already posted in the last 25 minutes to avoid duplicate posts but allow both schedule runs
-	const recentWindow = new Date(Date.now() - 25 * 60 * 1000)
+	if (!latestSlot) return false
+
+	// Slot start time in UTC (Bangkok - 7h)
+	const slotStartUtc = new Date(now.getTime() - latestSlot.diff * 60 * 1000)
+
+	// Dedup: skip if we already created a post for this slot
 	const recentPost = await prisma.post.findFirst({
 		where: {
 			userId: pageSetting.userId,
-			createdAt: { gte: recentWindow }
+			createdAt: { gte: slotStartUtc }
 		},
 		orderBy: { createdAt: 'desc' }
 	})
 
 	if (recentPost) {
-		console.log(`⏰ Schedule for ${currentHour}:00 is already fulfilled for User [${pageSetting.userId}] (last post at ${recentPost.createdAt.toISOString()}). Skipping.`)
+		console.log(`⏰ Schedule ${latestSlot.time} already fulfilled for User [${pageSetting.userId}] (post at ${recentPost.createdAt.toISOString()}). Skipping.`)
 		return false
 	}
 
@@ -528,7 +591,22 @@ async function cleanupOldPosts() {
 // Entry point based on CLI arguments
 const args = process.argv.slice(2)
 
+// Record a lightweight "last run" marker so the dashboard can show bot health
+async function recordLastRun(ok, message) {
+	try {
+		const value = JSON.stringify({ at: new Date().toISOString(), ok, message })
+		await prisma.setting.upsert({
+			where: { key: 'last_bot_run' },
+			update: { value },
+			create: { key: 'last_bot_run', value },
+		})
+	} catch (err) {
+		console.warn('⚠️ Failed to record last_bot_run:', err.message)
+	}
+}
+
 async function main() {
+	const runMessage = args.join(' ') || 'no-args'
 	try {
 		await cleanupOldPosts()
 
@@ -536,6 +614,7 @@ async function main() {
 
 		if (allSettings.length === 0) {
 			console.log('⚠️ No PageSettings found in database. Exiting.')
+			await recordLastRun(true, 'No PageSettings found')
 			return
 		}
 
@@ -569,8 +648,10 @@ async function main() {
 			}
 		}
 
+		await recordLastRun(true, runMessage)
 	} catch (err) {
 		console.error('Fatal error:', err)
+		await recordLastRun(false, err.message || 'Unknown error')
 	} finally {
 		await prisma.$disconnect()
 		process.exit(0)

@@ -1,5 +1,6 @@
 import React from 'react'
-import { LayoutDashboard, Rss, Activity, ShoppingBag, Settings, Radio, X } from 'lucide-react'
+import { LayoutDashboard, Rss, Activity, ShoppingBag, Settings, Radio, X, LogOut } from 'lucide-react'
+import { signOut } from 'next-auth/react'
 import { Session } from 'next-auth'
 
 export type ActivePage = 'dashboard' | 'feeds' | 'analytics' | 'settings' | 'affiliate'
@@ -131,6 +132,24 @@ export default function Sidebar({
             <small style={{ fontSize: 10.5 }}>{session?.user?.email?.split('@')[0] || ''}</small>
           </div>
         </div>
+
+        {/* Logout */}
+        <button
+          onClick={() => signOut({ callbackUrl: '/login' })}
+          style={{
+            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
+            width: '100%', marginTop: 10, padding: '9px 10px',
+            background: 'rgba(255,255,255,0.06)', color: 'var(--bg-card)',
+            border: '1px solid rgba(255,255,255,0.14)', borderRadius: 10,
+            fontSize: 12.5, fontWeight: 600, cursor: 'pointer',
+            transition: 'background 0.2s'
+          }}
+          onMouseOver={e => e.currentTarget.style.background = 'rgba(255,255,255,0.14)'}
+          onMouseOut={e => e.currentTarget.style.background = 'rgba(255,255,255,0.06)'}
+        >
+          <LogOut size={14} />
+          ออกจากระบบ
+        </button>
       </div>
     </aside>
   )

@@ -35,17 +35,19 @@ export default function Topbar({
         </button>
         <div>
           {/* Breadcrumb */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--text-muted)', marginBottom: 2 }}>
-            <span style={{ color: 'var(--text-muted-light)' }}>The Kop Bot</span>
-            <span style={{ color: 'var(--text-muted-light)' }}>/</span>
-            <span style={{ color: 'var(--text-strong)', fontWeight: 600 }}>
-              {activePage === 'dashboard' && 'Dashboard'}
-              {activePage === 'feeds' && 'RSS Feeds'}
-              {activePage === 'analytics' && 'Analytics'}
-              {activePage === 'settings' && 'Settings'}
-              {activePage === 'affiliate' && 'Affiliate'}
-            </span>
-          </div>
+          {!isMobile && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--text-muted)', marginBottom: 2 }}>
+              <span style={{ color: 'var(--text-muted-light)' }}>The Kop Bot</span>
+              <span style={{ color: 'var(--text-muted-light)' }}>/</span>
+              <span style={{ color: 'var(--text-strong)', fontWeight: 600 }}>
+                {activePage === 'dashboard' && 'Dashboard'}
+                {activePage === 'feeds' && 'RSS Feeds'}
+                {activePage === 'analytics' && 'Analytics'}
+                {activePage === 'settings' && 'Settings'}
+                {activePage === 'affiliate' && 'Affiliate'}
+              </span>
+            </div>
+          )}
           <div className="topbar-title" style={{ lineHeight: 1 }}>
             {activePage === 'dashboard' && 'Overview Dashboard'}
             {activePage === 'feeds' && 'RSS Feeds'}
@@ -58,7 +60,7 @@ export default function Topbar({
       <div className="topbar-right">
         {/* Real-time Clock */}
         {!isMobile && clock && (
-          <div style={{
+          <div className="topbar-hide-tablet" style={{
             display: 'flex', alignItems: 'center', gap: 6, padding: '5px 12px',
             borderRadius: 8, background: 'var(--bg-hover)', border: '1px solid var(--border-light)',
             fontSize: 13, fontWeight: 600, color: 'var(--text-main)', fontVariantNumeric: 'tabular-nums',
@@ -70,7 +72,7 @@ export default function Topbar({
         )}
         {/* Today's post count */}
         {!isMobile && (
-          <div style={{
+          <div className="topbar-hide-tablet" style={{
             display: 'flex', alignItems: 'center', gap: 6, padding: '5px 12px',
             borderRadius: 8, background: 'linear-gradient(135deg,#fef3c7,#fde68a)',
             border: '1px solid #fcd34d', fontSize: 12, fontWeight: 700, color: '#92400e'
@@ -89,6 +91,7 @@ export default function Topbar({
         <button 
           onClick={handleTriggerNews}
           disabled={triggeringNews}
+          title="Force Run News"
           style={{ 
             display: 'flex', alignItems: 'center', gap: 6, padding: '5px 12px',
             borderRadius: 8, background: '#10b981', color: '#fff', border: 'none',
@@ -97,7 +100,7 @@ export default function Topbar({
           }}
         >
           <RefreshCw size={13} className={triggeringNews ? 'spin' : ''} />
-          {triggeringNews ? 'Running...' : 'Force Run News'}
+          {triggeringNews ? 'Running...' : !isMobile && 'Force Run News'}
         </button>
         <button id="refresh-btn" className="btn-refresh" onClick={handleRefresh} style={{ marginRight: 12 }}>
           <RefreshCw size={13} />

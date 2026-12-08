@@ -89,7 +89,7 @@ export default function AffiliateTab() {
       </div>
 
       {/* ── Stats Mini Cards ── */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 14 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 14 }}>
         {/* Total Clicks */}
         <div className="stat-card" style={{ borderLeft: '4px solid #f97316' }}>
           <div style={{

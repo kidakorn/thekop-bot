@@ -11,8 +11,9 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
   adapter: PrismaAdapter(prisma),
   session: { 
     strategy: 'jwt',
-    maxAge: 2 * 60 * 60 // 2 hours
+    maxAge: 30 * 24 * 60 * 60 // 30 days
   },
+  trustHost: true,
   providers: [
     Google({
       clientId: process.env.GOOGLE_CLIENT_ID!,
