@@ -1,0 +1,11 @@
+{
+  "$schema": "openapi.vercel.sh/vercel.json",
+  "schedules": {
+    "bot-news": {
+      "schedule": "*/30 * * * *",
+      "timezone": "Asia/Bangkok",
+      "path": "/api/cron",
+      "requestMethod": "GET"
+    }
+  }
+}

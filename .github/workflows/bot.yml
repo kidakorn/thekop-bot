@@ -6,7 +6,7 @@ on:
     # Bangkok = UTC+7, so this aligns with Bangkok :00/:30 slots.
     - cron: '0,30 * * * *'
   repository_dispatch:
-    types: [run-news, refresh-token]
+    types: [run-news, scheduled-news, refresh-token]
   workflow_dispatch:
 
 # Prevent overlapping runs to avoid duplicate posts
@@ -35,6 +35,8 @@ jobs:
         id: cmd
         run: |
           if [ "${{ github.event_name }}" == "schedule" ]; then
+            echo "command=--scheduled-news" >> $GITHUB_OUTPUT
+          elif [ "${{ github.event.action }}" == "scheduled-news" ]; then
             echo "command=--scheduled-news" >> $GITHUB_OUTPUT
           elif [ "${{ github.event.action }}" == "refresh-token" ]; then
             echo "command=--refresh-token" >> $GITHUB_OUTPUT

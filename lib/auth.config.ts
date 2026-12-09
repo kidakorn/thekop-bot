@@ -25,10 +25,11 @@ export const authConfig: NextAuthConfig = {
       const isLoggedIn = !!auth?.user
       const isApiAuthRoute = nextUrl.pathname.startsWith('/api/auth')
       const isApiRegisterRoute = nextUrl.pathname.startsWith('/api/register')
+      const isApiCronRoute = nextUrl.pathname.startsWith('/api/cron')
       const isAuthRoute = nextUrl.pathname === '/login'
 
       // Allow API routes to function normally
-      if (isApiAuthRoute || isApiRegisterRoute) {
+      if (isApiAuthRoute || isApiRegisterRoute || isApiCronRoute) {
         return true
       }
 

@@ -59,20 +59,19 @@ npm run dev
 ## 🤖 ระบบ Auto-post ทำงานยังไง
 
 ```
-GitHub Actions (cron ทุก 30 นาที)
+Vercel Schedules (ทุก 30 นาที, เชื่อถือได้)
+   → เคาะ /api/cron (มี CRON_SECRET กันคนเรียกมั่ว)
+   → trigger GitHub Action ผ่าน repository_dispatch
    → รัน server/bot/run.mjs --scheduled-news
    → เช็คตารางเวลาใน Settings (เวลาไทย)
    → ถ้าถึงเวลา + ยังไม่เคยโพสต์รอบนี้ → โพสต์ลง Facebook
 ```
 
-- ตารางเวลาตั้งได้ที่ **Settings → News Schedule** (ค่าเริ่มต้น 08:00 / 12:00 / 16:00 / 20:00)
+- ตารางเวลาตั้งได้ที่ **Settings → News Schedule** (ค่าเริ่มต้น 08:00 / 12:00 / 16:00 / 20:00) — บอทจะโพสต์**เฉพาะเวลาที่ตั้งไว้**เท่านั้น
 - ปุ่ม **"Force Run News"** บน Dashboard = สั่งโพสต์ทันที (manual)
 - หน้า Dashboard มี **"สถานะบอท"** บอกว่ารันล่าสุดเมื่อไหร่ / สำเร็จหรือไม่
 
-### ⚠️ ข้อควรรู้เรื่อง GitHub Actions
-
-GitHub มีกติกาว่า **ถ้า repo ไม่มีการ commit เลยเกิน 60 วัน ระบบจะปิด cron อัตโนมัติ**
-ถ้าสถานะบอทบน Dashboard ขึ้นสีส้ม "บอทไม่ได้รันมานานเกิน 90 นาที" → ให้เข้าไปเช็ค tab **Actions** ใน GitHub ว่ามีงานค้าง/ถูกปิดไหม (แก้โดย commit อะไรก็ได้ 1 ครั้ง หรือรัน workflow เอง)
+> 💡 **ทำไมใช้ Vercel Schedules?** GitHub Actions `schedule` (cron) เชื่อถือไม่ได้ (ยิงได้แค่วันละ 2-3 ครั้งแบบสุ่ม) เลยเปลี่ยนมาใช้ Vercel Schedules ยิงทุก 30 นาที แล้ว trigger GitHub Action ผ่าน `repository_dispatch` ซึ่งรัน 100% ทุกครั้ง (กลไกเดียวกับปุ่ม Force Run)
 
 ---
 
@@ -81,10 +80,13 @@ GitHub มีกติกาว่า **ถ้า repo ไม่มีการ 
 1. Push โค้ดขึ้น GitHub แล้ว import repo ใน Vercel
 2. ตั้งค่า **Environment Variables** ใน Vercel (ตาม `.env.example`)
    - จำเป็น: `DATABASE_URL`, `NEXTAUTH_SECRET`, `GITHUB_PAT`
+   - **`CRON_SECRET`** — สร้าง random string (≥16 ตัว) เช่น `openssl rand -hex 16` ใช้กันไม่ให้คนอื่นมาเรียก `/api/cron`
    - `NEXTAUTH_URL` ตั้งเป็น `https://<โปรเจ็ค>.vercel.app` (หรือลบออกให้ Vercel auto-detect)
 3. Deploy
 
 > ตัวบอทจริงรันบน GitHub Actions (ไม่ใช่ Vercel) ดังนั้นต้องตั้ง `DATABASE_URL` กับ `NEXTAUTH_SECRET` ใน **GitHub Secrets** ด้วย (Settings → Secrets and variables → Actions)
+>
+> หลัง deploy แล้ว เข้า Vercel Dashboard → **Schedules** → ตรวจว่า schedule `bot-news` ขึ้นสถานะ **Active**
 
 ---
 
@@ -118,13 +120,14 @@ GitHub มีกติกาว่า **ถ้า repo ไม่มีการ 
 
 ```
 app/                  # หน้าเว็บ + API routes (Next.js App Router)
-  api/                #   posts, stats, settings, affiliate, bot-status, run-news, register, auth
+  api/                #   posts, stats, settings, affiliate, bot-status, run-news, cron, register, auth
 components/           # UI components (dashboard, settings, feeds, layout, ...)
 hooks/                # usePosts, useSettings (SWR hooks)
 lib/                  # auth, db (Prisma), crypto (เข้ารหัส token)
 server/bot/run.mjs    # ตัวบอทหลัก (รันโดย GitHub Actions)
 prisma/schema.prisma  # โมเดลข้อมูล (User, Post, PageSetting, RssSource, ...)
-.github/workflows/    # GitHub Actions cron + trigger
+vercel.json           # Vercel Schedules (นาฬิกาปลุกบอททุก 30 นาที)
+.github/workflows/    # GitHub Actions trigger
 ```
 
 ## 🧩 การตั้งค่าอื่นๆ
