@@ -329,8 +329,11 @@ async function postToFacebook(caption, thTitle, link, imageUrl, rawTitle, pageSe
 				if (selectedLink) {
 					const ctaText = pageSetting.affiliateTag || 'ช้อปสินค้า Liverpool แท้'
 
-					// Use raw Shopee link so Facebook shows Shopee preview
-					const affiliateComment = `${ctaText}\n${selectedLink.url}`
+					// Use raw Shopee link so Facebook shows Shopee preview.
+					// Include the product name (label) as an attention-grabbing first line.
+					const affiliateComment = selectedLink.label
+						? `${selectedLink.label}\n${ctaText}\n${selectedLink.url}`
+						: `${ctaText}\n${selectedLink.url}`
 
 					await axios.post(
 						`https://graph.facebook.com/v20.0/${fbPostId}/comments`,
