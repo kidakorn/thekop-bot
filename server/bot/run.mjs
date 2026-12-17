@@ -12,6 +12,7 @@ import { fileURLToPath } from 'url'
 import path from 'path'
 import { readFile } from 'fs/promises'
 import { GLOSSARY } from './glossary.mjs'
+import { DEFAULT_RSS_FEEDS, fetchNews, summarizeText, htmlToText } from './news.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const LOGO_PATH = path.join(__dirname, 'assets', 'LOGO.png')
@@ -57,85 +58,10 @@ const pool = new Pool({ connectionString: process.env.DATABASE_URL })
 const adapter = new PrismaPg(pool)
 const prisma = new PrismaClient({ adapter })
 
-const DEFAULT_RSS_FEEDS = [
-	'https://www.bbc.co.uk/sport/football/teams/liverpool/rss.xml',
-	'https://www.liverpoolecho.co.uk/all-about/liverpool-fc?service=rss',
-	'https://www.thisisanfield.com/feed/',
-]
+// (RSS parsing + fetching moved to news.mjs)
 
-// Parse RSS XML to array
-function parseRSS(xmlText) {
-	const items = []
-	const itemRegex = /<item>([\s\S]*?)<\/item>/g
-	let match
-
-	while ((match = itemRegex.exec(xmlText)) !== null) {
-		const itemXml = match[1]
-		const title = (itemXml.match(/<title><!\[CDATA\[(.*?)\]\]><\/title>/) || itemXml.match(/<title>(.*?)<\/title>/) || [])[1] || ''
-		const link = (itemXml.match(/<link>(.*?)<\/link>/) || [])[1] || ''
-		const description = (itemXml.match(/<description><!\[CDATA\[(.*?)\]\]><\/description>/) || itemXml.match(/<description>(.*?)<\/description>/) || [])[1] || ''
-		const pubDate = (itemXml.match(/<pubDate><!\[CDATA\[(.*?)\]\]><\/pubDate>/) || itemXml.match(/<pubDate>(.*?)<\/pubDate>/) || [])[1] || ''
-
-		if (title) {
-			let pubDateMs = 0
-			if (pubDate) {
-				try { pubDateMs = Date.parse(pubDate.trim()) } catch (e) { /* Ignore */ }
-			}
-
-			const decodedTitle = cheerio.load(title.trim()).text()
-			const cleanDescription = description.replace(/<[^>]+>/g, '').trim()
-			const decodedDescription = cheerio.load(cleanDescription).text()
-
-			const imageUrlMatch = itemXml.match(/<media:content.*?url=["'](.*?)["']/) || itemXml.match(/<enclosure.*?url=["'](.*?)["']/) || []
-			const imageUrl = imageUrlMatch[1] || null
-
-			items.push({
-				title: decodedTitle,
-				link: link.trim(),
-				description: decodedDescription.slice(0, 1500),
-				pubDate: pubDate.trim(),
-				pubDateMs: isNaN(pubDateMs) ? 0 : pubDateMs,
-				image: imageUrl
-			})
-		}
-	}
-	return items
-}
-
-async function fetchNews(activeFeeds) {
-	const allItems = []
-
-	for (const url of activeFeeds) {
-		try {
-			const res = await axios.get(url, { timeout: 10000 })
-			const parsed = parseRSS(res.data)
-			allItems.push(...parsed)
-			console.log(`✅ Fetched ${parsed.length} items from ${url}`)
-		} catch (err) {
-			console.warn(`⚠️ Failed to fetch RSS from ${url}: ${err.message}`)
-		}
-	}
-
-	const firstTeamNews = allItems.filter(item => {
-		const text = (item.title + ' ' + item.description).toLowerCase()
-		return !text.includes('u21') && !text.includes('u18') && !text.includes('women') && !text.includes('academy')
-	})
-
-	const now = Date.now()
-	const twentyFourHours = 24 * 60 * 60 * 1000
-	const filteredNews = firstTeamNews.filter(item => {
-		if (item.pubDateMs) {
-			return (now - item.pubDateMs) <= twentyFourHours
-		}
-		return true
-	})
-
-	// Sort by newest first (highest timestamp to lowest)
-	return filteredNews.sort((a, b) => b.pubDateMs - a.pubDateMs)
-}
-
-// Extract main image from article HTML
-async function getArticleImage(url) {
+// Extract main image + article body text from the article HTML
+async function getArticleData(url) {
 	try {
 		const res = await axios.get(url, {
 			timeout: 10000,
@@ -144,9 +70,16 @@ async function getArticleImage(url) {
 		const $ = cheerio.load(res.data)
 		let imgUrl = $('meta[property="og:image"]').attr('content')
 		if (!imgUrl) imgUrl = $('meta[name="twitter:image"]').attr('content')
-		return imgUrl
+
+		let text = $('meta[property="og:description"]').attr('content') || $('meta[name="description"]').attr('content') || ''
+		if (!text || text.length < 200) {
+			const bodyHtml = $('article').html() || $('main').html() || $('body').html() || ''
+			text = htmlToText(bodyHtml)
+		}
+
+		return { image: imgUrl || null, text: text ? text.slice(0, 4000) : '' }
 	} catch (err) {
-		console.warn(`⚠️ Failed to scrape image from HTML for ${url}:`, err.message)
+		console.warn(`⚠️ Failed to scrape article for ${url}:`, err.message)
 		return null
 	}
 }
@@ -462,19 +395,31 @@ async function runBotForUser(pageSetting, activeFeeds) {
 
 		const category = getNewsCategory(latest.title)
 
+		// Get the full article image + body text (scrape article if feed body is thin)
+		let articleImageUrl = latest.image
+		let bodyText = latest.description
+		if (!articleImageUrl || bodyText.length < 300) {
+			const data = await getArticleData(latest.link)
+			if (data) {
+				if (!articleImageUrl) articleImageUrl = data.image
+				if (bodyText.length < 300 && data.text) bodyText = data.text
+			}
+		}
+
 		let title = cleanupText(latest.title)
-		let summary = cleanupText(latest.description)
+		let summary = cleanupText(bodyText)
 
 		if (pageSetting.disableAi) {
 			console.log(`🤖 AI is disabled for User [${pageSetting.userId}]. Using raw English.`)
+			summary = summarizeText(summary)
 		} else {
 			console.log(`🤖 Translating using google-translate-api-x for User [${pageSetting.userId}]...`)
 			try {
 				const titleRes = await translate(latest.title, { to: 'th' })
-				const descRes = await translate(latest.description, { to: 'th' })
+				const descRes = await translate(bodyText.slice(0, 4000), { to: 'th' })
 
 				title = applyGlossary(cleanupText(titleRes.text))
-				summary = applyGlossary(cleanupText(descRes.text))
+				summary = summarizeText(applyGlossary(cleanupText(descRes.text)))
 			} catch (err) {
 				console.warn(`⚠️ Free translation failed for User [${pageSetting.userId}], falling back to raw English:`, err.message)
 			}
@@ -492,8 +437,6 @@ async function runBotForUser(pageSetting, activeFeeds) {
 				status: 'PENDING',
 			},
 		})
-
-		const articleImageUrl = latest.image || await getArticleImage(latest.link)
 
 		console.log(`📢 Posting for User [${pageSetting.userId}]...`)
 		const fbPostId = await postToFacebook(caption, title, latest.link, articleImageUrl, latest.title, pageSetting, post.id)

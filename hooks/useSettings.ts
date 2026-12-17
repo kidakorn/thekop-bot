@@ -52,8 +52,12 @@ export function useSettings() {
 
   const RSS_FEEDS = settingsData?.rss_feeds || [
     { name: 'BBC Sport — Liverpool', url: 'https://www.bbc.co.uk/sport/football/teams/liverpool/rss.xml' },
+    { name: 'This Is Anfield', url: 'https://www.thisisanfield.com/feed/' },
     { name: 'Liverpool Echo', url: 'https://www.liverpoolecho.co.uk/all-about/liverpool-fc?service=rss' },
-    { name: 'LFC Official (Scraped)', url: 'https://www.liverpoolfc.com/news' },
+    { name: 'Anfield Watch', url: 'https://anfieldwatch.co.uk/feed/' },
+    { name: 'Empire of the Kop', url: 'https://www.empireofthekop.com/feed/' },
+    { name: 'The Kop Times', url: 'https://thekoptimes.com/feed/' },
+    { name: 'Anfield Index', url: 'https://anfieldindex.com/feed/' },
   ]
 
   const activeSchedules = (() => {

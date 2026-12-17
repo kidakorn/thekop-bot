@@ -32,8 +32,12 @@ export async function GET() {
 			news_schedule: pageSetting?.newsSchedule ? JSON.parse(pageSetting.newsSchedule) : ['08:00', '12:00', '16:00', '20:00'],
 			rss_feeds: rssFeeds.length > 0 ? rssFeeds : [
 				{ name: 'BBC Sport — Liverpool', url: 'https://www.bbc.co.uk/sport/football/teams/liverpool/rss.xml', isActive: true },
-				{ name: 'Liverpool Echo', url: 'https://www.liverpoolecho.co.uk/all-about/liverpool-fc?service=rss', isActive: true },
 				{ name: 'This Is Anfield', url: 'https://www.thisisanfield.com/feed/', isActive: true },
+				{ name: 'Liverpool Echo', url: 'https://www.liverpoolecho.co.uk/all-about/liverpool-fc?service=rss', isActive: true },
+				{ name: 'Anfield Watch', url: 'https://anfieldwatch.co.uk/feed/', isActive: true },
+				{ name: 'Empire of the Kop', url: 'https://www.empireofthekop.com/feed/', isActive: true },
+				{ name: 'The Kop Times', url: 'https://thekoptimes.com/feed/', isActive: true },
+				{ name: 'Anfield Index', url: 'https://anfieldindex.com/feed/', isActive: true },
 			],
 			disable_ai: pageSetting?.disableAi ?? false,
 			postAsPhoto: pageSetting?.postAsPhoto ?? false,
