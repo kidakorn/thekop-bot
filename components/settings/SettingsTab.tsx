@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { Settings, X, Rss, Radio, RefreshCw } from 'lucide-react'
+import { Settings, X, Rss, Radio, RefreshCw, Languages, Image as ImageIcon, PenLine } from 'lucide-react'
 import { useSettings } from '../../hooks/useSettings'
 import TutorialModal from './TutorialModal'
 
@@ -111,7 +111,7 @@ export default function SettingsTab({ showToast }: SettingsTabProps) {
         <div className="ios-toggle-wrap">
           <div className="ios-toggle-info">
             <div className="ios-toggle-label">
-              <span style={{ fontSize: 16 }}>🌐</span>
+              <Languages size={16} color="#3b82f6" />
               แปลข่าวเป็นภาษาไทย
             </div>
             <div className="ios-toggle-desc">เปิด = บอทแปลหัวข้อข่าวภาษาไทยอัตโนมัติ (ใช้ Google Translate ฟรี)</div>
@@ -142,7 +142,7 @@ export default function SettingsTab({ showToast }: SettingsTabProps) {
         <div className="ios-toggle-wrap">
           <div className="ios-toggle-info">
             <div className="ios-toggle-label">
-              <span style={{ fontSize: 16 }}>🖼️</span>
+              <ImageIcon size={16} color="#C8102E" />
               โพสต์แบบอัปโหลดรูป
             </div>
             <div className="ios-toggle-desc">ปิด = แชร์ลิงก์ (ปลอดภัยลิขสิทธิ์ 100%) · เปิด = อัปโหลดรูปโดยตรง (Reach สูงกว่า)</div>
@@ -174,7 +174,7 @@ export default function SettingsTab({ showToast }: SettingsTabProps) {
           <div className="ios-toggle-wrap">
             <div className="ios-toggle-info">
               <div className="ios-toggle-label">
-                <span style={{ fontSize: 16 }}>✍️</span>
+                <PenLine size={16} color="#8b5cf6" />
                 เขียนหัวข้อข่าวบนรูป
               </div>
               <div className="ios-toggle-desc">เปิด = พิมพ์ข้อความ Category และพาดหัวข่าวลงบนภาพอัตโนมัติ</div>

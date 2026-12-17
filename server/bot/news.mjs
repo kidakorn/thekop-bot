@@ -4,15 +4,17 @@ import * as cheerio from 'cheerio'
 
 // Default Liverpool FC news sources (RSS 2.0 — compatible with parseRSS below).
 // All verified: Liverpool-specific + provide a description/content body.
-export const DEFAULT_RSS_FEEDS = [
-	'https://www.bbc.co.uk/sport/football/teams/liverpool/rss.xml',
-	'https://www.thisisanfield.com/feed/',
-	'https://www.liverpoolecho.co.uk/all-about/liverpool-fc?service=rss',
-	'https://anfieldwatch.co.uk/feed/',
-	'https://www.empireofthekop.com/feed/',
-	'https://thekoptimes.com/feed/',
-	'https://anfieldindex.com/feed/',
+export const DEFAULT_FEEDS = [
+	{ name: 'BBC Sport — Liverpool', url: 'https://www.bbc.co.uk/sport/football/teams/liverpool/rss.xml' },
+	{ name: 'This Is Anfield', url: 'https://www.thisisanfield.com/feed/' },
+	{ name: 'Liverpool Echo', url: 'https://www.liverpoolecho.co.uk/all-about/liverpool-fc?service=rss' },
+	{ name: 'Anfield Watch', url: 'https://anfieldwatch.co.uk/feed/' },
+	{ name: 'Empire of the Kop', url: 'https://www.empireofthekop.com/feed/' },
+	{ name: 'The Kop Times', url: 'https://thekoptimes.com/feed/' },
+	{ name: 'Anfield Index', url: 'https://anfieldindex.com/feed/' },
 ]
+
+export const DEFAULT_RSS_FEEDS = DEFAULT_FEEDS.map(f => f.url)
 
 // Keywords used to keep only Liverpool-related content. All feeds above are
 // already Liverpool-specific, so this acts as a safety net to drop any stray

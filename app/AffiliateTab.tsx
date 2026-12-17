@@ -167,7 +167,7 @@ export default function AffiliateTab() {
             <div className="ios-toggle-wrap">
               <div className="ios-toggle-info">
                 <div className="ios-toggle-label">
-                  <span style={{ fontSize: 16 }}>🛍️</span>
+                  <ShoppingBag size={16} color="#f97316" />
                   เปิดระบบ Affiliate
                 </div>
                 <div className="ios-toggle-desc">แนบลิงก์สินค้าลงในคอมเมนต์แรกของทุกโพสต์อัตโนมัติ</div>
