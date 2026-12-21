@@ -12,7 +12,7 @@ import { fileURLToPath } from 'url'
 import path from 'path'
 import { readFile } from 'fs/promises'
 import { GLOSSARY } from './glossary.mjs'
-import { DEFAULT_RSS_FEEDS, fetchNews, summarizeText, htmlToText } from './news.mjs'
+import { DEFAULT_RSS_FEEDS, fetchNews, summarizeText, htmlToText, extractSummary } from './news.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const LOGO_PATH = path.join(__dirname, 'assets', 'LOGO.png')
@@ -68,8 +68,18 @@ async function getArticleData(url) {
 			headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36' }
 		})
 		const $ = cheerio.load(res.data)
+
+		const resolveUrl = (u) => {
+			if (!u) return null
+			try { return new URL(u, url).href } catch { return u }
+		}
+
 		let imgUrl = $('meta[property="og:image"]').attr('content')
 		if (!imgUrl) imgUrl = $('meta[name="twitter:image"]').attr('content')
+		if (!imgUrl) {
+			imgUrl = $('article img, main img, body img').first().attr('src') || $('article img, main img, body img').first().attr('data-src')
+		}
+		imgUrl = resolveUrl(imgUrl)
 
 		let text = $('meta[property="og:description"]').attr('content') || $('meta[name="description"]').attr('content') || ''
 		if (!text || text.length < 200) {
@@ -109,10 +119,19 @@ function escapeRegex(str) {
 	return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
-// Generic cleanup: strip RSS junk (Read more, URLs) and normalize whitespace
+// Generic cleanup: strip RSS junk (Read more, URLs), source attribution, and
+// normalize whitespace. Runs on English text BEFORE translation.
 function cleanupText(text) {
 	if (!text) return ''
 	let t = String(text)
+	// WordPress auto-injected source attribution ("The post … appeared first on …" + site name)
+	t = t.replace(/\bThe post\b[\s\S]*?\bappeared first on\b[^\n.]*/gi, '')
+	t = t.replace(/\bappeared first on\b[^\n.]*/gi, '')
+	// Self-promo lines ("Want more … coverage? …")
+	t = t.replace(/\bWant more\b[\s\S]*?\bcoverage\?[^\n]*/gi, '')
+	// Image credits / bylines (in-article citations like "according to Sky Sports" are kept)
+	t = t.replace(/\(Photo by[^)]*\)/gi, '')
+	t = t.replace(/\bImage via\b[^\n.]*/gi, '')
 	t = t.replace(/\b(Read more|Continue reading|อ่านเพิ่มเติม|อ่านต่อ|อ่านรายละเอียดเพิ่มเติม)\b.*$/gi, '')
 	t = t.replace(/https?:\/\/\S+/g, '')
 	t = t.replace(/[ \t]+/g, ' ')
@@ -409,20 +428,24 @@ async function runBotForUser(pageSetting, activeFeeds) {
 			}
 		}
 
+		// Clean the raw body (remove source attribution + promo + credits) and
+		// extract a focused, non-duplicative summary (skips sentences that repeat the headline).
+		const cleanedBody = cleanupText(bodyText)
+		const englishSummary = extractSummary(cleanedBody, latest.title)
+
 		let title = cleanupText(latest.title)
-		let summary = cleanupText(bodyText)
+		let summary = summarizeText(englishSummary || cleanedBody, 900)
 
 		if (pageSetting.disableAi) {
 			console.log(`🤖 AI is disabled for User [${pageSetting.userId}]. Using raw English.`)
-			summary = summarizeText(summary)
 		} else {
 			console.log(`🤖 Translating using google-translate-api-x for User [${pageSetting.userId}]...`)
 			try {
 				const titleRes = await translate(latest.title, { to: 'th' })
-				const descRes = await translate(bodyText.slice(0, 4000), { to: 'th' })
+				const descRes = await translate(englishSummary || cleanedBody, { to: 'th' })
 
 				title = applyGlossary(cleanupText(titleRes.text))
-				summary = summarizeText(applyGlossary(cleanupText(descRes.text)))
+				summary = summarizeText(applyGlossary(cleanupText(descRes.text)), 900)
 			} catch (err) {
 				console.warn(`⚠️ Free translation failed for User [${pageSetting.userId}], falling back to raw English:`, err.message)
 			}

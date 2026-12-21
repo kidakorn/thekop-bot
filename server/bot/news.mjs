@@ -45,6 +45,22 @@ export function htmlToText(html) {
 	}
 }
 
+// Extract the best image URL from an RSS <item>: media:content → media:thumbnail
+// → enclosure → <img src> inside the HTML body. Uses [^>]* (not .*) so the match
+// never leaks across tags or newlines.
+export function extractImageUrl(itemXml, rawBody = '') {
+	const sources = [
+		itemXml.match(/<media:content[^>]*?url\s*=\s*["']([^"']+)["']/i),
+		itemXml.match(/<media:thumbnail[^>]*?url\s*=\s*["']([^"']+)["']/i),
+		itemXml.match(/<enclosure[^>]*?url\s*=\s*["']([^"']+)["']/i),
+	]
+	for (const m of sources) {
+		if (m && m[1]) return m[1]
+	}
+	const img = (rawBody || '').match(/<img[^>]*?src\s*=\s*["']([^"']+)["']/i)
+	return (img && img[1]) || null
+}
+
 // Parse RSS 2.0 XML into an array of items.
 // Prefers <content:encoded> (full article) over <description> (excerpt).
 export function parseRSS(xmlText) {
@@ -71,8 +87,7 @@ export function parseRSS(xmlText) {
 			const rawBody = contentEncoded && contentEncoded.trim().length > 0 ? contentEncoded : description
 			const decodedDescription = htmlToText(rawBody).slice(0, 4000)
 
-			const imageUrlMatch = itemXml.match(/<media:content.*?url=["'](.*?)["']/) || itemXml.match(/<enclosure.*?url=["'](.*?)["']/) || []
-			const imageUrl = imageUrlMatch[1] || null
+			const imageUrl = extractImageUrl(itemXml, rawBody)
 
 			items.push({
 				title: decodedTitle,
@@ -136,4 +151,39 @@ export function summarizeText(text, maxLen = 600) {
 	const lastPunct = Math.max(cut.lastIndexOf('.'), cut.lastIndexOf('。'), cut.lastIndexOf('!'), cut.lastIndexOf('?'), cut.lastIndexOf('\n'))
 	if (lastPunct > maxLen * 0.5) cut = cut.slice(0, lastPunct + 1)
 	return cut.trim() + '…'
+}
+
+// Build a focused, non-duplicative extractive summary from article body text:
+// drops junk sentences (source attribution / promo / credits), very short
+// fragments, and sentences that substantially repeat the headline. Runs on the
+// English text BEFORE translation so the caption is clean and not repetitive.
+export function extractSummary(bodyText, title, maxChars = 1400) {
+	if (!bodyText) return ''
+	const text = String(bodyText).replace(/\s+/g, ' ').trim()
+	if (!text) return ''
+
+	const titleWords = new Set(
+		String(title || '').toLowerCase().split(/[\W_]+/).filter(w => w.length > 3)
+	)
+
+	const JUNK = /appeared first on|want more .*? coverage|read more|continue reading|photo by|image via|subscribe|follow us on|click here|via getty|all rights reserved/i
+
+	const sentences = text
+		.split(/(?<=[.!?])\s+|\n+/)
+		.map(s => s.trim())
+		.filter(s => s.length > 0)
+
+	const out = []
+	let len = 0
+	for (const s of sentences) {
+		if (JUNK.test(s)) continue
+		if (s.length < 25) continue
+		const words = s.toLowerCase().split(/[\W_]+/).filter(w => w.length > 3)
+		const overlap = words.filter(w => titleWords.has(w)).length
+		if (words.length > 0 && overlap / words.length >= 0.6) continue
+		if (len + s.length > maxChars) break
+		out.push(s)
+		len += s.length
+	}
+	return out.join(' ').trim()
 }
