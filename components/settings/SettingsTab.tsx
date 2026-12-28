@@ -145,7 +145,7 @@ export default function SettingsTab({ showToast }: SettingsTabProps) {
               <ImageIcon size={16} color="#C8102E" />
               โพสต์แบบอัปโหลดรูป
             </div>
-            <div className="ios-toggle-desc">ปิด = แชร์ลิงก์ (ปลอดภัยลิขสิทธิ์ 100%) · เปิด = อัปโหลดรูปโดยตรง (Reach สูงกว่า)</div>
+            <div className="ios-toggle-desc">เปิด = โพสต์รูป + สรุปไทย (แนะนำ) · ปิด = แชร์ลิงก์ (แบบเดิม)</div>
           </div>
           <label className="ios-toggle">
             <input

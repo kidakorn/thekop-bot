@@ -40,7 +40,7 @@ export async function GET() {
 				{ name: 'Anfield Index', url: 'https://anfieldindex.com/feed/', isActive: true },
 			],
 			disable_ai: pageSetting?.disableAi ?? false,
-			postAsPhoto: pageSetting?.postAsPhoto ?? false,
+			postAsPhoto: pageSetting?.postAsPhoto ?? true,
 			addTextOnImage: pageSetting?.addTextOnImage ?? true,
 		}, { status: 200 })
 	} catch (error) {
@@ -100,7 +100,7 @@ export async function POST(request: Request) {
 				pageAccessToken: finalPageAccessToken || '',
 				newsSchedule: news_schedule ? JSON.stringify(news_schedule.sort()) : JSON.stringify(['08:00', '12:00', '16:00', '20:00']),
 				disableAi: typeof disable_ai === 'boolean' ? disable_ai : false,
-				postAsPhoto: typeof postAsPhoto === 'boolean' ? postAsPhoto : false,
+				postAsPhoto: typeof postAsPhoto === 'boolean' ? postAsPhoto : true,
 				addTextOnImage: typeof addTextOnImage === 'boolean' ? addTextOnImage : true,
 			}
 		})

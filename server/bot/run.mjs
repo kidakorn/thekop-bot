@@ -12,7 +12,8 @@ import { fileURLToPath } from 'url'
 import path from 'path'
 import { readFile } from 'fs/promises'
 import { GLOSSARY } from './glossary.mjs'
-import { DEFAULT_RSS_FEEDS, fetchNews, summarizeText, htmlToText, extractSummary } from './news.mjs'
+import { DEFAULT_RSS_FEEDS, fetchNews, summarizeText, htmlToText, extractSummary, classifyNews, isStaleMatchResult, isUsableImage } from './news.mjs'
+import { cleanupTitle, humanizeThai, narrateThai } from './thai-summary.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const LOGO_PATH = path.join(__dirname, 'assets', 'LOGO.png')
@@ -74,12 +75,28 @@ async function getArticleData(url) {
 			try { return new URL(u, url).href } catch { return u }
 		}
 
-		let imgUrl = $('meta[property="og:image"]').attr('content')
-		if (!imgUrl) imgUrl = $('meta[name="twitter:image"]').attr('content')
-		if (!imgUrl) {
-			imgUrl = $('article img, main img, body img').first().attr('src') || $('article img, main img, body img').first().attr('data-src')
+		const imgCandidates = [
+			$('meta[property="og:image"]').attr('content'),
+			$('meta[property="og:image:url"]').attr('content'),
+			$('meta[name="twitter:image"]').attr('content'),
+			...$('article img, main img, body img').map((_, el) => $(el).attr('src') || $(el).attr('data-src')).get(),
+		]
+		let imgUrl = null
+		for (const c of imgCandidates) {
+			const resolved = resolveUrl(c)
+			if (resolved && isUsableImage(resolved)) { imgUrl = resolved; break }
 		}
-		imgUrl = resolveUrl(imgUrl)
+		// Fallback: look for an image URL inside JSON-LD structured data
+		if (!imgUrl) {
+			try {
+				const jsonLd = $('script[type="application/ld+json"]').map((_, el) => $(el).html() || '').get().join(' ')
+				const m = jsonLd.match(/https?:\/\/[^"\s]+?\.(?:jpe?g|png|webp)/i)
+				if (m) {
+					const resolved = resolveUrl(m[0])
+					if (resolved && isUsableImage(resolved)) imgUrl = resolved
+				}
+			} catch { /* ignore */ }
+		}
 
 		let text = $('meta[property="og:description"]').attr('content') || $('meta[name="description"]').attr('content') || ''
 		if (!text || text.length < 200) {
@@ -264,6 +281,55 @@ async function processImage(imageUrl, engTitle = '', thTitle = '', addTextOnImag
 	}
 }
 
+// Fallback branded card (no usable article image): gradient + category tag + logo.
+async function processBrandedImage(engTitle = '') {
+	const SIZE = 1080
+	try {
+		const tag = getNewsCategory(engTitle)
+
+		const gradientSvg = `<svg width="${SIZE}" height="${SIZE}" xmlns="http://www.w3.org/2000/svg">
+			<defs>
+				<linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+					<stop offset="0%" stop-color="#1e293b"/>
+					<stop offset="100%" stop-color="#C8102E"/>
+				</linearGradient>
+			</defs>
+			<rect width="${SIZE}" height="${SIZE}" fill="url(#g)"/>
+		</svg>`
+
+		const logoBuf = await sharp(LOGO_PATH).resize(220, 220, { fit: 'inside' }).toBuffer()
+		const logoMeta = await sharp(logoBuf).metadata()
+		const logoW = logoMeta.width ?? 220
+		const logoH = logoMeta.height ?? 220
+
+		const tagBuf = await sharp({
+			text: {
+				text: `<span foreground="white" font="Prompt Bold 58" letter_spacing="3000">${tag}</span>`,
+				fontfile: FONT_PATH,
+				rgba: true,
+				dpi: 72
+			}
+		}).png().toBuffer()
+
+		const result = await sharp({
+			create: { width: SIZE, height: SIZE, channels: 4, background: '#1e293b' }
+		})
+			.composite([
+				{ input: Buffer.from(gradientSvg), top: 0, left: 0 },
+				{ input: tagBuf, top: 120, left: 80 },
+				{ input: logoBuf, top: SIZE - logoH - 28, left: SIZE - logoW - 28 },
+			])
+			.jpeg({ quality: 90 })
+			.toBuffer()
+
+		console.log(`🖼️ processBrandedImage: success (${(result.length / 1024).toFixed(0)} KB)`)
+		return result
+	} catch (err) {
+		console.warn(`⚠️ processBrandedImage failed: ${err.message}`)
+		return null
+	}
+}
+
 // Post to Facebook Page
 async function postToFacebook(caption, thTitle, link, imageUrl, rawTitle, pageSetting, dbPostId) {
 	const { pageId } = pageSetting
@@ -275,14 +341,18 @@ async function postToFacebook(caption, thTitle, link, imageUrl, rawTitle, pageSe
 	const commentText = `อ่านรายละเอียดข่าวฉบับเต็มได้ที่นี่ 👇\n${link}`
 	let fbPostId = null
 
-	if (pageSetting.postAsPhoto && imageUrl) {
-		// Process image: resize 1080×1080 + gradient + text + logo
-		const processedBuf = await processImage(imageUrl, rawTitle, thTitle, pageSetting.addTextOnImage)
+	// Post as a photo by default (article image → branded card fallback). A bare
+	// link preview is only used when postAsPhoto is explicitly off, or when no
+	// photo could be produced at all.
+	if (pageSetting.postAsPhoto !== false) {
+		let photoBuf = imageUrl ? await processImage(imageUrl, rawTitle, thTitle, pageSetting.addTextOnImage) : null
+		if (!photoBuf) {
+			photoBuf = await processBrandedImage(rawTitle)
+		}
 
-		if (processedBuf) {
-			// Upload as multipart buffer (not URL)
+		if (photoBuf) {
 			const photoForm = new FormData()
-			photoForm.append('source', processedBuf, { filename: 'photo.jpg', contentType: 'image/jpeg' })
+			photoForm.append('source', photoBuf, { filename: 'photo.jpg', contentType: 'image/jpeg' })
 			photoForm.append('message', fullCaption)
 			photoForm.append('access_token', pageAccessToken)
 
@@ -292,17 +362,11 @@ async function postToFacebook(caption, thTitle, link, imageUrl, rawTitle, pageSe
 				{ headers: photoForm.getHeaders() }
 			)
 			fbPostId = response.data.id
-		} else {
-			// Fallback to link post if image processing fails
-			console.warn('⚠️ Image processing failed, falling back to link post')
-			const response = await axios.post(
-				`https://graph.facebook.com/v20.0/${pageId}/feed`,
-				{ message: fullCaption, link, access_token: pageAccessToken }
-			)
-			fbPostId = response.data.id
 		}
-	} else {
-		// 1. Post as Link Preview (100% Copyright Safe, Default)
+	}
+
+	if (!fbPostId) {
+		console.warn('⚠️ No photo posted, falling back to link post')
 		const response = await axios.post(
 			`https://graph.facebook.com/v20.0/${pageId}/feed`,
 			{ message: fullCaption, link, access_token: pageAccessToken }
@@ -399,8 +463,21 @@ async function runBotForUser(pageSetting, activeFeeds) {
 			})
 		}
 
+		// Drop stale match reports (only fresh post-match results are allowed).
+		const candidates = news.filter(item => !isStaleMatchResult(item))
+
+		// Prefer news updates (transfer/injury/team news) over general news, and
+		// keep fresh match results at the bottom.
+		const rank = (item) => {
+			const { isMatch, isUpdate } = classifyNews(item)
+			if (isUpdate) return 0
+			if (isMatch) return 2
+			return 1
+		}
+		const sorted = [...candidates].sort((a, b) => rank(a) - rank(b) || (b.pubDateMs - a.pubDateMs))
+
 		let latest = null
-		for (const item of news) {
+		for (const item of sorted) {
 			const existing = await prisma.post.findFirst({
 				where: { userId: pageSetting.userId, link: item.link }
 			})
@@ -434,7 +511,7 @@ async function runBotForUser(pageSetting, activeFeeds) {
 		const englishSummary = extractSummary(cleanedBody, latest.title)
 
 		let title = cleanupText(latest.title)
-		let summary = summarizeText(englishSummary || cleanedBody, 900)
+		let summary = summarizeText(englishSummary || cleanedBody, 800)
 
 		if (pageSetting.disableAi) {
 			console.log(`🤖 AI is disabled for User [${pageSetting.userId}]. Using raw English.`)
@@ -444,8 +521,8 @@ async function runBotForUser(pageSetting, activeFeeds) {
 				const titleRes = await translate(latest.title, { to: 'th' })
 				const descRes = await translate(englishSummary || cleanedBody, { to: 'th' })
 
-				title = applyGlossary(cleanupText(titleRes.text))
-				summary = summarizeText(applyGlossary(cleanupText(descRes.text)), 900)
+				title = applyGlossary(cleanupTitle(titleRes.text))
+				summary = summarizeText(narrateThai(humanizeThai(applyGlossary(cleanupText(descRes.text)))), 800)
 			} catch (err) {
 				console.warn(`⚠️ Free translation failed for User [${pageSetting.userId}], falling back to raw English:`, err.message)
 			}

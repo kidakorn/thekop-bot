@@ -110,7 +110,7 @@ model PageSetting {
   pageAccessToken    String   // Facebook Page Access Token (long-lived)
   newsSchedule       String?  // JSON string of times e.g. '["08:00","12:00"]'
   disableAi          Boolean  @default(false)
-  postAsPhoto        Boolean  @default(false) // If true, upload photo. If false (default), post link preview.
+  postAsPhoto        Boolean  @default(true)  // If true (default), upload photo. If false, post link preview.
   addTextOnImage     Boolean  @default(true)  // If true, write headline and tag on the image
   isActive           Boolean  @default(true)
   

@@ -22,7 +22,7 @@ export function useSettings() {
   const [editedNews, setEditedNews] = useState<string[]>([])
   const [editedFeeds, setEditedFeeds] = useState<{ name: string; url: string }[]>([])
   const [editedDisableAi, setEditedDisableAi] = useState<boolean>(false)
-  const [editedPostAsPhoto, setEditedPostAsPhoto] = useState<boolean>(false)
+  const [editedPostAsPhoto, setEditedPostAsPhoto] = useState<boolean>(true)
   const [editedAddTextOnImage, setEditedAddTextOnImage] = useState<boolean>(true)
   
   const [newNewsTime, setNewNewsTime] = useState('12:00')

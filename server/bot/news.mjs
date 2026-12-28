@@ -55,10 +55,16 @@ export function extractImageUrl(itemXml, rawBody = '') {
 		itemXml.match(/<enclosure[^>]*?url\s*=\s*["']([^"']+)["']/i),
 	]
 	for (const m of sources) {
-		if (m && m[1]) return m[1]
+		if (m && m[1] && isUsableImage(m[1])) return m[1]
 	}
-	const img = (rawBody || '').match(/<img[^>]*?src\s*=\s*["']([^"']+)["']/i)
-	return (img && img[1]) || null
+	const imgs = (rawBody || '').match(/<img[^>]*?src\s*=\s*["']([^"']+)["']/gi)
+	if (imgs) {
+		for (const tag of imgs) {
+			const m = tag.match(/src\s*=\s*["']([^"']+)["']/i)
+			if (m && m[1] && isUsableImage(m[1])) return m[1]
+		}
+	}
+	return null
 }
 
 // Parse RSS 2.0 XML into an array of items.
@@ -157,7 +163,7 @@ export function summarizeText(text, maxLen = 600) {
 // drops junk sentences (source attribution / promo / credits), very short
 // fragments, and sentences that substantially repeat the headline. Runs on the
 // English text BEFORE translation so the caption is clean and not repetitive.
-export function extractSummary(bodyText, title, maxChars = 1400) {
+export function extractSummary(bodyText, title, maxChars = 600) {
 	if (!bodyText) return ''
 	const text = String(bodyText).replace(/\s+/g, ' ').trim()
 	if (!text) return ''
@@ -179,11 +185,58 @@ export function extractSummary(bodyText, title, maxChars = 1400) {
 		if (JUNK.test(s)) continue
 		if (s.length < 25) continue
 		const words = s.toLowerCase().split(/[\W_]+/).filter(w => w.length > 3)
-		const overlap = words.filter(w => titleWords.has(w)).length
-		if (words.length > 0 && overlap / words.length >= 0.6) continue
+		if (words.length === 0) continue
+
+		// Drop sentences that substantially repeat the headline
+		const titleOverlap = words.filter(w => titleWords.has(w)).length
+		if (titleOverlap / words.length >= 0.6) continue
+
+		// Drop sentences that substantially repeat an already-selected sentence
+		const repeatsSelected = out.some(sel => {
+			const selWords = new Set(sel.toLowerCase().split(/[\W_]+/).filter(w => w.length > 3))
+			const overlap = words.filter(w => selWords.has(w)).length
+			return overlap / words.length >= 0.6
+		})
+		if (repeatsSelected) continue
+
 		if (len + s.length > maxChars) break
 		out.push(s)
 		len += s.length
 	}
 	return out.join(' ').trim()
+}
+
+// ─── News classification & match-result freshness ─────────────────────────────
+
+// Match results are only allowed shortly after the final whistle; older ones
+// are skipped so the page doesn't fill up with stale score recaps.
+export const MATCH_RESULT_MAX_AGE_HOURS = 4
+
+const MATCH_REPORT_RE = /match report|player ratings|\bratings\b|highlights|as it happened|full[ -]?time|final score|verdict|5 things|three things|reaction|watch:/
+const RESULT_RE = /\b(beat|beaten|defeat|defeated|lost|won|win|draw|drew|score|result|goals?)\b/
+const UPDATE_RE = /transfer|injury|deal|sign(ed|ing)?|agree(d)?|confirm(ed)?|contract|press conference|team news|medical|scan|rumou?r|exclusive|talks|bid|loan|squad|lineup|available|return|training|fitness/
+
+export function classifyNews(item) {
+	const text = `${item.title || ''} ${item.description || ''}`.toLowerCase()
+	const isMatch = MATCH_REPORT_RE.test(text) || RESULT_RE.test(text)
+	const isUpdate = UPDATE_RE.test(text)
+	return { isMatch, isUpdate }
+}
+
+export function isStaleMatchResult(item, maxAgeHours = MATCH_RESULT_MAX_AGE_HOURS) {
+	const { isMatch } = classifyNews(item)
+	if (!isMatch) return false
+	if (!item.pubDateMs) return false
+	return (Date.now() - item.pubDateMs) > maxAgeHours * 60 * 60 * 1000
+}
+
+// True if an image URL is worth using (skips data URIs, GIFs, and obvious
+// placeholder / tracking / logo images).
+export function isUsableImage(url) {
+	if (!url) return false
+	const u = String(url).toLowerCase()
+	if (u.startsWith('data:')) return false
+	if (/\.gif(\?|$)/.test(u)) return false
+	if (/(logo|placeholder|avatar|icon|pixel|spacer|1x1|blank|sprite|transparent)/.test(u)) return false
+	return true
 }
