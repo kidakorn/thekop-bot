@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { useSession } from 'next-auth/react'
+import { signOut, useSession } from 'next-auth/react'
 
 // Hooks
 import { usePosts } from '../hooks/usePosts'
@@ -33,7 +33,6 @@ export default function DashboardPage() {
   const { data: session, status } = useSession()
 
   const [collapsed, setCollapsed] = useState(false)
-  const [mobileOpen, setMobileOpen] = useState(false)
   const [isMobile, setIsMobile] = useState(false)
   const [activePage, setActivePage] = useState<ActivePage>('dashboard')
 
@@ -49,10 +48,10 @@ export default function DashboardPage() {
     posts, stats, mutatePosts, mutateStats,
     searchQuery, setSearchQuery, sortOrder, setSortOrder,
     statusFilter, handleFilterChange, currentPage, setCurrentPage,
-    filteredPosts, currentPosts, totalPages, POSTS_PER_PAGE, totalPostedToday, chartData, postsLoading
+    filteredPosts, currentPosts, totalPages, POSTS_PER_PAGE, totalPostedToday, chartData, postsLoading, postsError
   } = usePosts()
 
-  const { RSS_FEEDS, activeSchedules, mutateSettings } = useSettings()
+  const { activeSchedules, mutateSettings, settingsLoading, settingsError } = useSettings()
 
   // Redirect to login when the session expires in-page (e.g. after the token ages out)
   useEffect(() => {
@@ -74,15 +73,15 @@ export default function DashboardPage() {
 
   useEffect(() => {
     const savedTheme = localStorage.getItem('theme') || 'light'
-    setTheme(savedTheme as 'light' | 'dark')
-    if (savedTheme === 'dark') document.documentElement.classList.add('dark')
+    const frame = requestAnimationFrame(()=>setTheme(savedTheme === 'dark' ? 'dark' : 'light'))
+    document.documentElement.classList.toggle('dark',savedTheme==='dark')
+    return ()=>cancelAnimationFrame(frame)
   }, [])
 
   useEffect(() => {
     const check = () => {
       const mobile = window.innerWidth < 769
       setIsMobile(mobile)
-      if (!mobile) setMobileOpen(false)
     }
     check()
     window.addEventListener('resize', check)
@@ -107,14 +106,14 @@ export default function DashboardPage() {
     try {
       const res = await fetch('/api/run-news', { method: 'POST' })
       if (res.ok) {
-        showToast('🚀 Bot started (News)', 'success')
+        showToast('ส่งคำสั่งรันข่าวแล้ว', 'success')
       } else if (res.status === 401) {
         showToast('Session expired. Redirecting to login...', 'error')
         setTimeout(() => window.location.reload(), 1500)
       } else {
-        showToast('Failed to start', 'error')
+        showToast('ส่งคำสั่งไม่สำเร็จ', 'error')
       }
-    } catch (e) { showToast('Server offline', 'error') }
+    } catch { showToast('เชื่อมต่อไม่ได้', 'error') }
     setTimeout(() => setTriggeringNews(false), 2000)
   }
 
@@ -150,11 +149,6 @@ export default function DashboardPage() {
 
       <Toast toast={toast} />
 
-      {/* Mobile overlay */}
-      {isMobile && mobileOpen && (
-        <div className="sidebar-overlay visible" onClick={() => setMobileOpen(false)} />
-      )}
-
       {/* Delete Confirmation Modal */}
       {deleteConfirmId && (
         <Modal title="ยืนยันการลบโพสต์" onClose={() => setDeleteConfirmId(null)} onConfirm={handleDelete} confirmText="ลบโพสต์" confirmType="danger">
@@ -162,16 +156,7 @@ export default function DashboardPage() {
         </Modal>
       )}
 
-      <Sidebar
-        isMobile={isMobile}
-        mobileOpen={mobileOpen}
-        collapsed={collapsed}
-        setMobileOpen={setMobileOpen}
-        activePage={activePage}
-        setActivePage={setActivePage}
-        session={session}
-        activeSchedulesCount={activeSchedules.length}
-      />
+      <Sidebar activePage={activePage} setActivePage={setActivePage} collapsed={collapsed} toggle={()=>setCollapsed(!collapsed)} />
 
       <main className={mainCls}>
         <Topbar
@@ -181,9 +166,7 @@ export default function DashboardPage() {
           triggeringNews={triggeringNews}
           handleTriggerNews={handleTriggerNews}
           isMobile={isMobile}
-          setMobileOpen={setMobileOpen}
           activePage={activePage}
-          totalPostedToday={totalPostedToday}
           handleRefresh={handleRefresh}
         />
 
@@ -198,6 +181,8 @@ export default function DashboardPage() {
               className="page-body"
             >
               <BotStatus />
+              <div className="schedule-strip"><strong>รอบโพสต์วันนี้</strong>{activeSchedules.map(({time})=><time key={time}>{time}</time>)}{!activeSchedules.length && 'ยังไม่ได้ตั้งเวลา'}</div>
+              {postsError ? <p role="alert">โหลดประวัติไม่ได้ กรุณารีเฟรชข้อมูล</p> : postsLoading && <div className="loading-strip" aria-label="กำลังโหลดข้อมูล"/>}
               <StatsCards stats={stats} totalPostedToday={totalPostedToday} />
 
               <div className="split-grid">
@@ -235,7 +220,7 @@ export default function DashboardPage() {
               transition={{ duration: 0.2 }}
               className="page-body"
             >
-              <RssFeedsTab RSS_FEEDS={RSS_FEEDS} activeSchedules={activeSchedules} />
+              <RssFeedsTab />
             </motion.div>
           )}
 
@@ -266,7 +251,8 @@ export default function DashboardPage() {
               transition={{ duration: 0.2 }}
               className="page-body"
             >
-              <SettingsTab showToast={showToast} />
+              <div className="schedule-strip"><strong>บัญชีผู้ดูแล · {session?.user?.name}</strong><button className="action-red" onClick={()=>signOut({callbackUrl:'/login'})}>ออกจากระบบ</button></div>
+              {settingsError ? <p role="alert">โหลดการตั้งค่าไม่ได้</p> : settingsLoading ? <div className="loading-strip"/> : <SettingsTab showToast={showToast} />}
             </motion.div>
           )}
 

@@ -73,28 +73,8 @@ export function humanizeThai(text) {
 	return t.trim()
 }
 
-// Reflow translated text into a smooth, story-like paragraph. Joins choppy
-// sentence fragments with natural Thai connectors.
+// Preserve sentence order and paragraph breaks without inventing transitions.
 export function narrateThai(text) {
-	if (!text) return ''
-	let t = String(text).trim().replace(/[ \t]+/g, ' ').replace(/\s*\n\s*/g, ' ').trim()
-
-	const sentences = t.split(/(?<=[.!?])\s+/).map((s) => s.trim()).filter(Boolean)
-	if (sentences.length <= 1) return t
-
-	const CONNECTORS = ['โดย', 'ซึ่ง', 'นอกจากนี้', 'ทั้งนี้']
-	const STARTS = /^(โดย|ซึ่ง|นอกจากนี้|ทั้งนี้|และ|รวมถึง|พร้อมทั้ง)/
-	let out = sentences[0]
-	let idx = 0
-
-	for (let i = 1; i < sentences.length; i++) {
-		const s = sentences[i]
-		if (!STARTS.test(s)) {
-			out += ' ' + CONNECTORS[idx % CONNECTORS.length] + ' ' + s
-			idx++
-		} else {
-			out += ' ' + s
-		}
-	}
-	return out
+	const parts = text.trim().split(/\n+|(?<=[.!?])\s+/).filter(Boolean)
+	return [...new Set(parts)].slice(0, 3).join('\n\n')
 }

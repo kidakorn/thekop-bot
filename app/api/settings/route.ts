@@ -41,7 +41,7 @@ export async function GET() {
 			],
 			disable_ai: pageSetting?.disableAi ?? false,
 			postAsPhoto: pageSetting?.postAsPhoto ?? true,
-			addTextOnImage: pageSetting?.addTextOnImage ?? true,
+			addTextOnImage: pageSetting?.addTextOnImage ?? false,
 		}, { status: 200 })
 	} catch (error) {
 		console.error('Settings GET error:', error)
@@ -101,7 +101,7 @@ export async function POST(request: Request) {
 				newsSchedule: news_schedule ? JSON.stringify(news_schedule.sort()) : JSON.stringify(['08:00', '12:00', '16:00', '20:00']),
 				disableAi: typeof disable_ai === 'boolean' ? disable_ai : false,
 				postAsPhoto: typeof postAsPhoto === 'boolean' ? postAsPhoto : true,
-				addTextOnImage: typeof addTextOnImage === 'boolean' ? addTextOnImage : true,
+				addTextOnImage: typeof addTextOnImage === 'boolean' ? addTextOnImage : false,
 			}
 		})
 
@@ -110,7 +110,7 @@ export async function POST(request: Request) {
 			await prisma.$transaction([
 				prisma.rssSource.deleteMany({ where: { userId } }),
 				prisma.rssSource.createMany({
-					data: rss_feeds.map((f: any) => ({
+					data: rss_feeds.map((f: {name:string, url:string, isActive?:boolean}) => ({
 						userId,
 						name: f.name,
 						url: f.url,

@@ -1,0 +1,68 @@
+@import url('https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&display=swap');
+
+:root { --kop:#c8102e; --sidebar-w:222px; --sidebar-w-collapsed:72px }
+html:not(.dark) { --bg-main:#f6f7f9; --text-main:#27272a; --text-strong:#18181b; --text-muted:#646470; --text-muted-light:#71717a; --border-main:#e4e4e7 }
+html.dark { color-scheme:dark; --text-muted:#acb4c4 }
+html body { background:var(--bg-main); color:var(--text-main); font-family:Inter,Prompt,system-ui,sans-serif }
+button:not(:disabled) { cursor:pointer }
+button:disabled { opacity:.55 }
+:focus-visible { outline:3px solid #e34460; outline-offset:3px }
+.signin { min-height:100dvh; display:grid; place-content:center; justify-items:center; padding:24px; gap:24px; background:radial-gradient(ellipse at top,#c8102e10,transparent 64%),var(--bg-main) }
+.access { width:min(394px,calc(100vw - 40px)); background:var(--bg-card); padding:36px 32px; border:1px solid var(--border-main); border-radius:20px; box-shadow:0 18px 56px #1515270d }
+.access img { margin:0 auto 14px; height:64px; object-fit:contain }
+.access h1 { text-align:center; font-size:26px; font-weight:800; letter-spacing:-1px }
+.access p,.sources p { color:var(--text-muted); font-size:14px; overflow-wrap:anywhere }
+.access p { text-align:center; margin:4px 0 24px }
+.access p[role=alert] { color:#e44359; margin:16px 0 0 }
+.signin small { letter-spacing:2px; color:var(--text-muted); font-size:10px; font-weight:700 }
+.access label { display:block; font-size:14px; font-weight:500; margin:17px 0 7px }
+.access input,.sources input:not([type=checkbox]) { border:1px solid var(--border-main); min-width:0; border-radius:10px; padding:12px; background:var(--bg-main); width:100%; color:var(--text-strong); font-size:16px }
+.passbox { position:relative }
+.passbox input { padding-right:50px }
+.passbox button { position:absolute; inset:0 0 0 auto; width:46px; display:grid; place-items:center }
+.action-red { background:var(--kop); color:white; display:flex; justify-content:center; align-items:center; gap:8px; border-radius:10px; padding:10px 16px; font-size:14px; font-weight:600; white-space:nowrap }
+.action-red:hover { background:#a30d26 }
+.access .action-red { width:100%; margin-top:25px; height:48px; font-size:16px }
+.rail { display:flex; flex-direction:column; gap:6px; position:fixed; inset:0 auto 0 0; width:var(--sidebar-w); padding:16px 12px; background:var(--bg-card); border-right:1px solid var(--border-main); z-index:45 }
+.rail .brand,.rail button { display:flex; align-items:center; gap:13px; padding:13px 16px; font-size:14px; border-radius:11px; font-weight:500; color:var(--text-muted) }
+.rail .brand { font-size:19px; color:var(--text-strong); padding:5px 8px; margin-bottom:26px }
+.brand img { height:38px; object-fit:contain }
+.rail button:hover,.controlbar button:not(.action-red):hover { background:var(--bg-hover); color:var(--text-strong) }
+.rail button[aria-current] { background:#c8102e10; color:var(--kop); font-weight:600 }
+.dark .rail button[aria-current] { color:#ff8797; background:#ff87971a }
+.rail .desktop:nth-last-child(2) { margin-top:auto }
+.controlbar { min-height:77px; padding:14px clamp(16px,3vw,40px); display:flex; align-items:center; gap:10px; background:var(--bg-card); border-bottom:1px solid var(--border-main) }
+.controlbar h1 { margin-right:auto; color:var(--text-strong); font-size:22px; font-weight:600 }
+.controlbar time { font-size:13px; font-variant-numeric:tabular-nums; color:var(--text-muted) }
+.controlbar button:not(.action-red),.source-row button { width:40px; height:40px; display:grid; place-items:center; border-radius:10px; border:1px solid var(--border-main) }
+.main-content .page-body { padding:clamp(16px,3vw,40px); max-width:1600px; margin:auto }
+.main-content :is(.table-card,.stat-card,.settings-card),.schedule-strip,.sources { background:var(--bg-card); border:1px solid var(--border-main); border-radius:15px; box-shadow:0 2px 5px #10151f04; min-width:0 }
+.main-content .page-header-icon { background:var(--kop)!important; box-shadow:none!important }
+.schedule-strip,.sources form,.source-row { display:flex; align-items:center; gap:12px }
+.schedule-strip { flex-wrap:wrap; margin-bottom:20px; padding:16px; font-size:14px }
+.schedule-strip time { padding:5px 10px; font-variant-numeric:tabular-nums; background:var(--bg-main); border-radius:7px }
+.schedule-strip button { margin-left:auto }
+.sources { padding:22px }
+.sources h2 { font-weight:600; margin:26px 0 12px }
+.source-row { padding:16px 0; border-top:1px solid var(--border-main) }
+.source-row div { margin-right:auto; min-width:0 }
+.source-row label { white-space:nowrap; cursor:pointer }
+.source-row input { accent-color:var(--kop) }
+.loading-strip { background:var(--border-main); min-height:90px; border-radius:14px; margin-bottom:20px; animation:pulse 1s infinite alternate }
+@media(min-width:769px) {
+  .rail.compact { width:var(--sidebar-w-collapsed) }
+  .rail.compact :is(strong,span) { display:none }
+  .rail.compact :is(.brand,button) { justify-content:center; padding-inline:3px }
+}
+@media(max-width:768px) {
+  .rail { inset:auto 0 0; width:100%; flex-direction:row; border-top:1px solid var(--border-main); padding:6px 4px calc(6px + env(safe-area-inset-bottom)); gap:2px }
+  .rail .desktop,.rail .brand { display:none }
+  .rail button { flex:1; justify-content:center; flex-direction:column; gap:4px; font-size:11px; padding:8px 0 }
+  .main-content { padding-bottom:calc(85px + env(safe-area-inset-bottom)) }
+  .controlbar { gap:6px; padding:10px 12px; min-height:64px }
+  .controlbar h1 { font-size:18px }
+  .controlbar .action-red { font-size:13px; padding:10px }
+  .sources form { flex-direction:column; align-items:stretch }
+  .sources { padding:16px }
+  .main-content .split-grid { display:grid; grid-template-columns:minmax(0,1fr) }
+}

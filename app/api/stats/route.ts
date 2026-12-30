@@ -9,13 +9,13 @@ export async function GET() {
 		if (!session?.user?.id) {
 			return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 		}
-		const userId = session.user.id
+		const period = {userId: session.user.id, createdAt:{gte:new Date(Date.now()-86400000)}}
 
 		const [total, posted, failed, pending] = await Promise.all([
-			prisma.post.count({ where: { userId } }),
-			prisma.post.count({ where: { userId, status: 'POSTED' } }),
-			prisma.post.count({ where: { userId, status: 'FAILED' } }),
-			prisma.post.count({ where: { userId, status: 'PENDING' } }),
+			prisma.post.count({ where: period }),
+			prisma.post.count({ where: { ...period, status: 'POSTED' } }),
+			prisma.post.count({ where: { ...period, status: 'FAILED' } }),
+			prisma.post.count({ where: { ...period, status: 'PENDING' } }),
 		])
 
 		const stats: PostStats = { total, posted, failed, pending }

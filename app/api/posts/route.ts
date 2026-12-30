@@ -10,7 +10,7 @@ export async function GET() {
 		}
 
 		const posts = await prisma.post.findMany({
-			where: { userId: session.user.id },
+			where: { userId: session.user.id, createdAt:{gte:new Date(Date.now()-86400000)} },
 			orderBy: { createdAt: 'desc' },
 			take: 100,
 			select: {

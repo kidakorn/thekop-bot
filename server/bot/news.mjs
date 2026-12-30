@@ -16,16 +16,23 @@ export const DEFAULT_FEEDS = [
 
 export const DEFAULT_RSS_FEEDS = DEFAULT_FEEDS.map(f => f.url)
 
-// Keywords used to keep only Liverpool-related content. All feeds above are
-// already Liverpool-specific, so this acts as a safety net to drop any stray
-// off-topic / other-club items that occasionally appear in a feed.
-export const LIVERPOOL_KEYWORDS = [
-	'liverpool', 'lfc', 'anfield', 'the kop', 'reds',
-	'salah', 'van dijk', 'alisson', 'trent', 'alexander-arnold', 'robertson',
-	'jota', 'gakpo', 'szoboszlai', 'mac allister', 'curtis jones', 'elliott',
-	'gomez', 'konate', 'tsimikas', 'chiesa', 'bradley', 'endo', 'gravenberch',
-	'nunez', 'diaz', 'quansah', 'kelleher', 'arne slot', 'slot', 'klopp',
-]
+// Require a direct club reference, not a surname or "Reds" alone.
+export function isLiverpoolNews({ title, description = '' }) {
+	const lead = description.split(/(?<=[.!?])\s/)[0].slice(0, 240)
+	const text = title + ' ' + lead
+	if (/\b(?:u-?1[89]|u-?2[013]|women(?:'s)?|ladies|academy|under[- ](?:18|21)|liverpool (?:city council|airport|university|street))\b/i.test(text)) return false
+	const club = /\b(?:liverpool|lfc|the kop)\b|ลิเวอร์พูล/i
+	const incidental = /\b(?:ex[- ]|former |previously at )Liverpool\b/i
+	if (incidental.test(text) && !club.test(text.replace(/\b(?:ex[- ]|former |previously at )Liverpool\b/gi, ''))) return false
+	return club.test(title) || (club.test(lead) && /\b(?:reds|anfield|kop|squad|transfer|injury|signing|contract|match|team news)\b/i.test(title))
+}
+
+export function sameStory(a, b) {
+	const tokens = t => new Set(t.toLowerCase().match(/[a-z0-9]+/g)?.filter(w => !/^(the|a|an|and|of|in|on|to|for|at|is|as|with|from|liverpool|lfc|reds)$/.test(w)))
+	const x = tokens(a), y = tokens(b)
+	const common = [...x].filter(w => y.has(w)).length
+	return a.toLowerCase() === b.toLowerCase() || (common >= 3 && common / (x.size + y.size - common) >= 0.65)
+}
 
 // Convert an HTML fragment (e.g. a <content:encoded> body) to clean plain text.
 export function htmlToText(html) {
@@ -45,26 +52,35 @@ export function htmlToText(html) {
 	}
 }
 
-// Extract the best image URL from an RSS <item>: media:content → media:thumbnail
-// → enclosure → <img src> inside the HTML body. Uses [^>]* (not .*) so the match
-// never leaks across tags or newlines.
-export function extractImageUrl(itemXml, rawBody = '') {
-	const sources = [
-		itemXml.match(/<media:content[^>]*?url\s*=\s*["']([^"']+)["']/i),
-		itemXml.match(/<media:thumbnail[^>]*?url\s*=\s*["']([^"']+)["']/i),
-		itemXml.match(/<enclosure[^>]*?url\s*=\s*["']([^"']+)["']/i),
-	]
-	for (const m of sources) {
-		if (m && m[1] && isUsableImage(m[1])) return m[1]
+export function imageUrls(values, base) {
+	const urls = new Set()
+	for (const value of values) {
+		if (!value || typeof value !== 'string') continue
+		try {
+			const url = new URL(value.replaceAll('&amp;', '&'), base)
+			url.hash = ''
+			if (/^https?:$/.test(url.protocol) && isUsableImage(url.href)) urls.add(url.href)
+		} catch { /* invalid URL */ }
 	}
-	const imgs = (rawBody || '').match(/<img[^>]*?src\s*=\s*["']([^"']+)["']/gi)
-	if (imgs) {
-		for (const tag of imgs) {
-			const m = tag.match(/src\s*=\s*["']([^"']+)["']/i)
-			if (m && m[1] && isUsableImage(m[1])) return m[1]
-		}
-	}
-	return null
+	return [...urls]
+}
+
+export function pictureSources(images) {
+	return images.toArray().flatMap(({ attribs: a }) => {
+		const sizes = (a['data-srcset'] || a.srcset || '').split(',').reverse()
+			.map(entry => entry.trim().split(/\s+/)[0])
+		return [...sizes, a['data-src'], a['data-lazy-src'], a.src]
+	})
+}
+
+function rssImages(xml, body, base) {
+	const media = [...xml.matchAll(/<(media:content|enclosure|media:thumbnail)\b[^>]*>/gi)]
+		.filter(([tag]) => !/type=["'](?:audio|video)|medium=["']video/i.test(tag))
+		.sort((a,b) => Number(a[1] === 'media:thumbnail') - Number(b[1] === 'media:thumbnail'))
+		.map(([tag]) => tag.match(/\burl\s*=\s*["']([^"']+)/i)?.[1])
+	const $ = cheerio.load(body)
+	$('aside, nav, footer, .related, .advertisement, .ad').remove()
+	return imageUrls([...media, ...pictureSources($('img, picture source'))], base)
 }
 
 // Parse RSS 2.0 XML into an array of items.
@@ -93,15 +109,16 @@ export function parseRSS(xmlText) {
 			const rawBody = contentEncoded && contentEncoded.trim().length > 0 ? contentEncoded : description
 			const decodedDescription = htmlToText(rawBody).slice(0, 4000)
 
-			const imageUrl = extractImageUrl(itemXml, rawBody)
+			const articleLink = link.trim().replace(/^<!\[CDATA\[|\]\]>$/g, '').replaceAll('&amp;', '&')
+			const imageCandidates = rssImages(itemXml, rawBody, articleLink)
 
 			items.push({
 				title: decodedTitle,
-				link: link.trim(),
+				link: articleLink,
 				description: decodedDescription,
 				pubDate: pubDate.trim(),
 				pubDateMs: isNaN(pubDateMs) ? 0 : pubDateMs,
-				image: imageUrl
+				imageCandidates
 			})
 		}
 	}
@@ -123,17 +140,7 @@ export async function fetchNews(activeFeeds) {
 		}
 	}
 
-	// Exclude youth / women / academy content
-	const firstTeamNews = allItems.filter(item => {
-		const text = (item.title + ' ' + item.description).toLowerCase()
-		return !text.includes('u21') && !text.includes('u18') && !text.includes('women') && !text.includes('academy')
-	})
-
-	// Keep only Liverpool-related content (safety net)
-	const liverpoolNews = firstTeamNews.filter(item => {
-		const text = (item.title + ' ' + item.description).toLowerCase()
-		return LIVERPOOL_KEYWORDS.some(kw => text.includes(kw))
-	})
+	const liverpoolNews = allItems.filter(isLiverpoolNews)
 
 	const now = Date.now()
 	const twentyFourHours = 24 * 60 * 60 * 1000
@@ -237,6 +244,6 @@ export function isUsableImage(url) {
 	const u = String(url).toLowerCase()
 	if (u.startsWith('data:')) return false
 	if (/\.gif(\?|$)/.test(u)) return false
-	if (/(logo|placeholder|avatar|icon|pixel|spacer|1x1|blank|sprite|transparent)/.test(u)) return false
+	if (/(logo|placeholder|advert|banner|sponsor|avatar|icon|pixel|spacer|1x1|blank|sprite|transparent)/.test(u)) return false
 	return true
 }

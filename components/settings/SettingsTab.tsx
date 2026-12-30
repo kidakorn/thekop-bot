@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { Settings, X, Rss, Radio, RefreshCw, Languages, Image as ImageIcon, PenLine } from 'lucide-react'
+import { Settings, X, Radio, RefreshCw, Languages, Image as ImageIcon, PenLine } from 'lucide-react'
 import { useSettings } from '../../hooks/useSettings'
 import TutorialModal from './TutorialModal'
 
@@ -9,22 +9,18 @@ interface SettingsTabProps {
 
 export default function SettingsTab({ showToast }: SettingsTabProps) {
   const {
-    settingsData, mutateSettings,
+    mutateSettings,
     editedPageId, setEditedPageId,
     editedPageAccessToken, setEditedPageAccessToken,
     editedNews, setEditedNews,
-    editedFeeds, setEditedFeeds,
     editedDisableAi, setEditedDisableAi,
     editedPostAsPhoto, setEditedPostAsPhoto,
     editedAddTextOnImage, setEditedAddTextOnImage,
     newNewsTime, setNewNewsTime,
-    newFeedName, setNewFeedName,
-    newFeedUrl, setNewFeedUrl,
     savingSettings, setSavingSettings
   } = useSettings()
 
   const [showTutorialModal, setShowTutorialModal] = useState(false)
-  const [showRssTutorialModal, setShowRssTutorialModal] = useState(false)
 
   function addNewsTime() {
     if (!editedNews.includes(newNewsTime)) {
@@ -35,21 +31,8 @@ export default function SettingsTab({ showToast }: SettingsTabProps) {
   }
 
   function removeNewsTime(time: string) {
+    if (!confirm('ลบเวลาโพสต์นี้?')) return
     setEditedNews(editedNews.filter(t => t !== time))
-  }
-
-  function addFeed() {
-    if (newFeedName.trim() && newFeedUrl.trim()) {
-      setEditedFeeds([...editedFeeds, { name: newFeedName.trim(), url: newFeedUrl.trim() }])
-      setNewFeedName('')
-      setNewFeedUrl('')
-    } else {
-      showToast('กรุณากรอกชื่อและ URL ให้ครบถ้วน', 'error')
-    }
-  }
-
-  function removeFeed(index: number) {
-    setEditedFeeds(editedFeeds.filter((_, i) => i !== index))
   }
 
   async function handleSaveSettings() {
@@ -62,7 +45,6 @@ export default function SettingsTab({ showToast }: SettingsTabProps) {
           pageId: editedPageId,
           pageAccessToken: editedPageAccessToken,
           news_schedule: editedNews,
-          rss_feeds: editedFeeds,
           disable_ai: editedDisableAi,
           postAsPhoto: editedPostAsPhoto,
           addTextOnImage: editedAddTextOnImage
@@ -94,7 +76,7 @@ export default function SettingsTab({ showToast }: SettingsTabProps) {
             <Settings size={22} color="#fff" />
           </div>
           <div>
-            <div className="page-header-title">Settings</div>
+            <div className="page-header-title">ตั้งค่าการโพสต์</div>
             <div className="page-header-subtitle">ตั้งค่าการทำงานของบอทและการเชื่อมต่อ Facebook</div>
           </div>
         </div>
@@ -127,7 +109,7 @@ export default function SettingsTab({ showToast }: SettingsTabProps) {
                   await fetch('/api/settings', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ news_schedule: editedNews, rss_feeds: editedFeeds, disable_ai: newVal, postAsPhoto: editedPostAsPhoto, addTextOnImage: editedAddTextOnImage })
+                    body: JSON.stringify({ news_schedule: editedNews, disable_ai: newVal, postAsPhoto: editedPostAsPhoto, addTextOnImage: editedAddTextOnImage })
                   })
                   mutateSettings()
                   showToast(newVal ? 'ปิดการแปลภาษาไทยแล้ว' : 'เปิดระบบแปลภาษาไทยแล้ว', 'success')
@@ -145,7 +127,7 @@ export default function SettingsTab({ showToast }: SettingsTabProps) {
               <ImageIcon size={16} color="#C8102E" />
               โพสต์แบบอัปโหลดรูป
             </div>
-            <div className="ios-toggle-desc">เปิด = โพสต์รูป + สรุปไทย (แนะนำ) · ปิด = แชร์ลิงก์ (แบบเดิม)</div>
+            <div className="ios-toggle-desc">เปิด = ใช้รูปข่าวเมื่อหาได้ หากไม่มีรูปจะโพสต์ข้อความล้วน · ปิด = ข้อความล้วนเสมอ</div>
           </div>
           <label className="ios-toggle">
             <input
@@ -158,10 +140,10 @@ export default function SettingsTab({ showToast }: SettingsTabProps) {
                   await fetch('/api/settings', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ pageId: editedPageId, pageAccessToken: editedPageAccessToken, news_schedule: editedNews, rss_feeds: editedFeeds, disable_ai: editedDisableAi, postAsPhoto: newVal, addTextOnImage: editedAddTextOnImage })
+                    body: JSON.stringify({ pageId: editedPageId, pageAccessToken: editedPageAccessToken, news_schedule: editedNews, disable_ai: editedDisableAi, postAsPhoto: newVal, addTextOnImage: editedAddTextOnImage })
                   })
                   mutateSettings()
-                  showToast(newVal ? 'เปลี่ยนเป็นโพสต์แบบอัปโหลดรูปแล้ว' : 'เปลี่ยนเป็นโพสต์แบบแชร์ลิงก์แล้ว', 'success')
+                  showToast(newVal ? 'เปลี่ยนเป็นโพสต์แบบอัปโหลดรูปแล้ว' : 'เปลี่ยนเป็นโพสต์ข้อความล้วนแล้ว', 'success')
                 } catch { showToast('Failed to save', 'error') }
               }}
             />
@@ -177,7 +159,7 @@ export default function SettingsTab({ showToast }: SettingsTabProps) {
                 <PenLine size={16} color="#8b5cf6" />
                 เขียนหัวข้อข่าวบนรูป
               </div>
-              <div className="ios-toggle-desc">เปิด = พิมพ์ข้อความ Category และพาดหัวข่าวลงบนภาพอัตโนมัติ</div>
+              <div className="ios-toggle-desc">เปิด = เพิ่มพาดหัวบนภาพ · ปิดเพื่อใช้ภาพต้นฉบับ</div>
             </div>
             <label className="ios-toggle">
               <input
@@ -190,7 +172,7 @@ export default function SettingsTab({ showToast }: SettingsTabProps) {
                     await fetch('/api/settings', {
                       method: 'POST',
                       headers: { 'Content-Type': 'application/json' },
-                      body: JSON.stringify({ pageId: editedPageId, pageAccessToken: editedPageAccessToken, news_schedule: editedNews, rss_feeds: editedFeeds, disable_ai: editedDisableAi, postAsPhoto: editedPostAsPhoto, addTextOnImage: newVal })
+                      body: JSON.stringify({ pageId: editedPageId, pageAccessToken: editedPageAccessToken, news_schedule: editedNews, disable_ai: editedDisableAi, postAsPhoto: editedPostAsPhoto, addTextOnImage: newVal })
                     })
                     mutateSettings()
                     showToast(newVal ? 'เปิดการเขียนตัวหนังสือบนภาพแล้ว' : 'ปิดการเขียนตัวหนังสือบนภาพแล้ว', 'success')
@@ -251,92 +233,6 @@ export default function SettingsTab({ showToast }: SettingsTabProps) {
               </div>
             </div>
           </div>
-        </div>
-      </div>
-
-      {/* RSS Feeds Settings Card */}
-      <div className="table-card" style={{ padding: 24, marginBottom: 20 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 6 }}>
-          <div>
-            <h3 style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-strong)', display: 'flex', alignItems: 'center', gap: 8 }}>
-              <Rss size={18} color="#f59e0b" />
-              แหล่งที่มาของข่าว (RSS Sources)
-            </h3>
-            <div style={{ fontSize: 12.5, color: 'var(--text-muted)', marginTop: 4 }}>
-              ตั้งค่า RSS Feed สำหรับให้บอทดึงข่าวอัตโนมัติ
-            </div>
-          </div>
-          <button
-            onClick={() => setShowRssTutorialModal(true)}
-            style={{
-              background: 'var(--bg-hover)', color: '#f59e0b', border: '1px solid #f59e0b33',
-              padding: '6px 12px', borderRadius: 6, fontSize: 12, fontWeight: 600, cursor: 'pointer'
-            }}
-          >
-            วิธีหาลิงก์ RSS
-          </button>
-        </div>
-
-        <div style={{ height: 12 }} />
-
-        {/* Add new feed row */}
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 16 }}>
-          <input
-            type="text"
-            placeholder="ชื่อแหล่งข่าว (เช่น BBC Sport)"
-            value={newFeedName}
-            onChange={(e) => setNewFeedName(e.target.value)}
-            style={{
-              padding: '8px 12px', borderRadius: 8, border: '1px solid var(--border-main)',
-              outline: 'none', background: 'var(--bg-hover)', fontSize: 14, flex: '1 1 200px'
-            }}
-          />
-          <input
-            type="url"
-            placeholder="RSS URL (เช่น https://.../rss.xml)"
-            value={newFeedUrl}
-            onChange={(e) => setNewFeedUrl(e.target.value)}
-            style={{
-              padding: '8px 12px', borderRadius: 8, border: '1px solid var(--border-main)',
-              outline: 'none', background: 'var(--bg-hover)', fontSize: 14, flex: '2 1 300px'
-            }}
-          />
-          <button
-            onClick={addFeed}
-            className="btn-refresh"
-            style={{ background: '#f59e0b', color: 'var(--bg-card)', border: 'none', borderRadius: 8, padding: '8px 16px', fontWeight: 600, cursor: 'pointer', flexShrink: 0 }}
-          >
-            เพิ่มแหล่งข่าว
-          </button>
-        </div>
-
-        {/* Feeds list */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          {editedFeeds.length === 0 ? (
-            <div style={{ fontSize: 13, color: 'var(--text-muted)', width: '100%', textAlign: 'center', padding: '12px 0' }}>ไม่มีแหล่งข่าวในระบบ</div>
-          ) : (
-            editedFeeds.map((feed, idx) => (
-              <div key={idx} style={{
-                display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
-                background: 'var(--bg-card)', border: '1px solid var(--border-main)',
-                borderRadius: 8, padding: '12px 16px'
-              }}>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
-                  <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-strong)' }}>{feed.name}</div>
-                  <div style={{ fontSize: 12, color: 'var(--text-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{feed.url}</div>
-                </div>
-                <button
-                  onClick={() => removeFeed(idx)}
-                  style={{
-                    background: '#fef2f2', color: '#C8102E', border: 'none', borderRadius: 6,
-                    padding: '6px 12px', fontSize: 12, fontWeight: 600, cursor: 'pointer', flexShrink: 0
-                  }}
-                >
-                  ลบ
-                </button>
-              </div>
-            ))
-          )}
         </div>
       </div>
 
@@ -419,11 +315,6 @@ export default function SettingsTab({ showToast }: SettingsTabProps) {
         type="facebook"
         isOpen={showTutorialModal}
         onClose={() => setShowTutorialModal(false)}
-      />
-      <TutorialModal
-        type="rss"
-        isOpen={showRssTutorialModal}
-        onClose={() => setShowRssTutorialModal(false)}
       />
     </>
   )

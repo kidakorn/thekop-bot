@@ -33,7 +33,7 @@ cp .env.example .env
 # 3. push schema ลงฐานข้อมูล (ถ้ายังไม่มี)
 npx prisma db push
 
-# 4. รัน dev server
+# 4. ตั้งค่าบัญชีเจ้าของตามหัวข้อด้านล่างก่อนรัน dev server
 npm run dev
 ```
 
@@ -41,20 +41,13 @@ npm run dev
 
 ---
 
-## 🔑 ตั้งค่า Google Login (แก้ error "Access blocked")
+## บัญชีเจ้าของเพจ
 
-ถ้ากดปุ่ม Google แล้วเจอ **"Access blocked: This app's request is invalid"** เกิดจาก `redirect_uri` ไม่ตรงกัน แก้ตามนี้:
-
-1. เข้า [console.cloud.google.com](https://console.cloud.google.com) → เลือก Project → **APIs & Services → Credentials**
-2. คลิก OAuth 2.0 Client ID → **Authorized redirect URIs** → เพิ่มลิงก์ (ให้ครบทั้ง 2):
-   - `http://localhost:3000/api/auth/callback/google` (สำหรับรันบนเครื่อง)
-   - `https://<ชื่อโปรเจ็ค>.vercel.app/api/auth/callback/google` (สำหรับ production — แทนด้วย URL จริง)
-3. ไปที่ **OAuth consent screen** → ตั้งค่า App + เพิ่มอีเมลตัวเองเป็น Test user → Publish
-4. เช็ค `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` ใน `.env` (local) และใน **Vercel Environment Variables** (production) ให้ถูกต้อง
-
-> 💡 ตอนรันบนเครื่อง **อย่า** ใส่ `PORT` ใน `.env` เพราะ Next.js ใช้ port 3000 เสมอ (อ่าน PORT จาก shell ไม่ใช่ `.env`)
-
----
+1. ใช้ฐานข้อมูลเดิมและเก็บ `NEXTAUTH_SECRET` ค่าเดิมเพื่อให้บอตอ่าน Facebook Token ได้
+2. ตั้ง `ADMIN_USERNAME` และ `ADMIN_PASSWORD` ใน .env และ Vercel ใช้รหัสผ่านยาวที่ไม่ซ้ำกับบริการอื่น ห้ามใส่คำนำหน้า NEXT_PUBLIC_ หรือ commit .env
+3. หากมีผู้ใช้ในฐานข้อมูลเพียงคนเดียว เว็บและบอตจะเลือกบัญชีนั้นโดยอัตโนมัติ หากมีหลายคนให้กำหนด `ADMIN_USER_ID` ให้ตรงกันใน .env, Vercel และ GitHub Actions Secrets ไม่ต้องส่งรหัสผ่านให้ GitHub Actions
+4. รีสตาร์ตเว็บหรือ deploy ใหม่เมื่อเปลี่ยนข้อมูลเข้าสู่ระบบ เซสชันที่ใช้ค่าเก่าจะถูกปฏิเสธ หากกรอกรหัสผ่านผิดครบ 5 ครั้งในรอบ 10 นาที ให้รอรอบใหม่
+5. หากรหัสผ่านใน .env มีเครื่องหมายดอลลาร์ ให้เขียนเป็น `\$` เพื่อป้องกัน Next.js ขยายค่าตัวแปร ใน Vercel ใส่ค่าจริง
 
 ## 🤖 ระบบ Auto-post ทำงานยังไง
 
@@ -102,10 +95,7 @@ Vercel Schedules (ทุก 30 นาที, เชื่อถือได้)
    - GitHub → Settings → Developer settings → Personal access tokens → revoke ตัวเก่า → สร้างใหม่ (สิทธิ์แค่ `repo`)
    - ไปวางใน Vercel Env และ `.env`
 
-3. **Google Client Secret** (ถ้าใช้ Google Login)
-   - [console.cloud.google.com](https://console.cloud.google.com) → Credentials → สร้าง secret ใหม่
-
-4. **NEXTAUTH_SECRET**
+3. **NEXTAUTH_SECRET**
    - สร้าง random string ใหม่ เช่น `openssl rand -base64 32`
    - ไปวางใน Vercel Env + GitHub Secrets + `.env` **(ทุกที่ต้องตรงกัน)**
 
@@ -120,7 +110,7 @@ Vercel Schedules (ทุก 30 นาที, เชื่อถือได้)
 
 ```
 app/                  # หน้าเว็บ + API routes (Next.js App Router)
-  api/                #   posts, stats, settings, affiliate, bot-status, run-news, cron, register, auth
+  api/                #   posts, stats, settings, affiliate, bot-status, run-news, cron, auth
 components/           # UI components (dashboard, settings, feeds, layout, ...)
 hooks/                # usePosts, useSettings (SWR hooks)
 lib/                  # auth, db (Prisma), crypto (เข้ารหัส token)
@@ -135,4 +125,11 @@ vercel.json           # Vercel Schedules (นาฬิกาปลุกบอ�
 - **RSS Feeds** — แก้ที่ Settings → แหล่งที่มาของข่าว
 - **โพสต์แบบรูป/ลิงก์** — สลับได้ที่ Settings → Bot Behaviour
 - **ปิดการแปลไทย** — Settings → แปลข่าวเป็นภาษาไทย (ปิดแล้วจะโพสต์ภาษาอังกฤษต้นฉบับ)
-- **เปิดหน้า "สร้างบัญชีใหม่"** — ตั้ง env `ALLOW_REGISTRATION=true` และ `NEXT_PUBLIC_ALLOW_REGISTRATION=true`
+
+## ตรวจสอบโพสต์ข่าวแบบออฟไลน์
+
+- `npm run test:bot` ทดสอบตัวกรองข่าว การแปล รูปภาพ และการส่งโพสต์ด้วยข้อมูลจำลอง
+- `npm run bot:dry-run` แสดงตัวอย่างข่าวสมมติ 5 เรื่องใน 4 สถานการณ์ ไม่เชื่อมต่อฐานข้อมูลหรือ Facebook
+- เปิดอัปโหลดรูปเมื่อมีสิทธิ์เผยแพร่ภาพจากแหล่งข่าวที่ตั้งไว้ บอตตรวจไฟล์ภาพได้แต่ไม่สามารถตรวจสิทธิ์การเผยแพร่แทนผู้ดูแลได้
+- เมื่อปิดอัปโหลดรูปหรือไม่มีภาพที่ใช้ได้ บอตโพสต์ข้อความล้วนและใส่ลิงก์ต้นฉบับในคอมเมนต์แรก
+- การตั้งค่าเดิมของแต่ละเพจยังมีผล ปิด “เขียนหัวข้อข่าวบนรูป” เพื่อคงภาพต้นฉบับ

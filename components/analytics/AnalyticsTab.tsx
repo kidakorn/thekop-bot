@@ -25,8 +25,8 @@ export default function AnalyticsTab({ stats, totalPostedToday, activeSchedules,
             <BarChart2 size={22} color="#fff" />
           </div>
           <div>
-            <div className="page-header-title">Analytics</div>
-            <div className="page-header-subtitle">ภาพรวมสถิติการโพสต์ทั้งหมด</div>
+            <div className="page-header-title">ผลการโพสต์</div>
+            <div className="page-header-subtitle">ข้อมูลย้อนหลัง 24 ชั่วโมง</div>
           </div>
         </div>
       </div>
@@ -106,7 +106,7 @@ export default function AnalyticsTab({ stats, totalPostedToday, activeSchedules,
         {/* Chart */}
         <div className="table-card">
           <div className="table-card-header">
-            <div className="table-card-title">Posts Over Time (Last 7 Days)</div>
+            <div className="table-card-title">การโพสต์รายชั่วโมง · 24 ชั่วโมงล่าสุด</div>
           </div>
           <div style={{ padding: '20px', height: 300 }}>
             {chartData.length > 0 ? (

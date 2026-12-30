@@ -1,35 +1,33 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import useSWR from 'swr'
 import { Plus, Trash2, Link as LinkIcon, BarChart3, Save, CheckCircle2, RefreshCw, ShoppingBag, TrendingUp, MousePointerClick, Zap } from 'lucide-react'
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid
 } from 'recharts'
 
-const fetcher = (url: string) => fetch(url).then(r => r.json())
+const fetcher = (url: string) => fetch(url).then(r => {
+  if (!r.ok) throw Error('โหลดข้อมูลไม่ได้')
+  return r.json()
+})
 
 export default function AffiliateTab() {
-  const { data: settings, mutate } = useSWR('/api/affiliate', fetcher)
+  const { data: settings, mutate, error } = useSWR('/api/affiliate', fetcher)
+  if (error) return <p role="alert">โหลดข้อมูลสินค้าไม่ได้ กรุณารีเฟรช</p>
+  if (!settings) return <div className="loading-strip"/>
+  return <AffiliateForm settings={settings} mutate={()=>mutate()}/>
+}
+
+function AffiliateForm({settings,mutate}:{settings:{affiliateEnabled?:boolean,affiliateMode?:'random'|'rotate'|'fixed',affiliateTag?:string,affiliateLinks?:string},mutate:()=>void}) {
   const { data: stats, isLoading: statsLoading } = useSWR('/api/affiliate/stats', fetcher)
 
-  const [enabled, setEnabled] = useState(false)
-  const [links, setLinks] = useState<{ id: string, url: string, label: string, platform: string }[]>([])
-  const [mode, setMode] = useState<'random' | 'rotate' | 'fixed'>('random')
-  const [tag, setTag] = useState('')
+  const [enabled, setEnabled] = useState(settings.affiliateEnabled ?? false)
+  const [links, setLinks] = useState<{ id: string, url: string, label: string, platform: string  }[]>(()=>{
+    try { return JSON.parse(settings.affiliateLinks || '[]') } catch { return [] }
+  })
+  const [mode, setMode] = useState<'random' | 'rotate' | 'fixed'> (settings.affiliateMode || 'random')
+  const [tag, setTag] = useState(settings.affiliateTag || '')
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
-
-  useEffect(() => {
-    if (settings) {
-      setEnabled(settings.affiliateEnabled || false)
-      setMode(settings.affiliateMode || 'random')
-      setTag(settings.affiliateTag || '')
-      try {
-        setLinks(settings.affiliateLinks ? JSON.parse(settings.affiliateLinks) : [])
-      } catch {
-        setLinks([])
-      }
-    }
-  }, [settings])
 
   const handleAddLink = () => {
     setLinks([...links, { id: Math.random().toString(36).substring(7), url: '', label: '', platform: 'shopee' }])
@@ -42,13 +40,14 @@ export default function AffiliateTab() {
   }
 
   const handleRemoveLink = (index: number) => {
+    if (!confirm('ลบสินค้านี้ออกจากรายการ?')) return
     setLinks(links.filter((_, i) => i !== index))
   }
 
   const handleSave = async () => {
     setSaving(true)
     try {
-      await fetch('/api/affiliate', {
+      const response = await fetch('/api/affiliate', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -58,11 +57,13 @@ export default function AffiliateTab() {
           affiliateTag: tag
         })
       })
+      if (!response.ok) throw Error()
       mutate()
       setSaved(true)
       setTimeout(() => setSaved(false), 2000)
     } catch (e) {
       console.error(e)
+      alert('บันทึกสินค้าไม่สำเร็จ')
     }
     setSaving(false)
   }
@@ -82,7 +83,7 @@ export default function AffiliateTab() {
             <ShoppingBag size={22} color="#fff" />
           </div>
           <div>
-            <div className="page-header-title">Affiliate Monetization</div>
+            <div className="page-header-title">จัดการสินค้าและลิงก์</div>
             <div className="page-header-subtitle">แนบลิงก์สินค้า Shopee อัตโนมัติในทุกโพสต์เพื่อรับค่าคอมมิชชั่น</div>
           </div>
         </div>
@@ -90,7 +91,7 @@ export default function AffiliateTab() {
 
       {/* ── Stats Mini Cards ── */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 14 }}>
-        {/* Total Clicks */}
+        {/* จำนวนคลิก */}
         <div className="stat-card" style={{ borderLeft: '4px solid #f97316' }}>
           <div style={{
             width: 44, height: 44, borderRadius: 12, flexShrink: 0,
@@ -101,7 +102,7 @@ export default function AffiliateTab() {
             <MousePointerClick size={20} color="#fff" />
           </div>
           <div className="stat-card-content">
-            <div className="stat-card-label">Total Clicks</div>
+            <div className="stat-card-label">จำนวนคลิก</div>
             <div className="stat-card-value" style={{ fontSize: 28 }}>{statsLoading ? '—' : totalClicks}</div>
             <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>7 วันล่าสุด</div>
           </div>

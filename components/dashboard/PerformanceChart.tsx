@@ -16,9 +16,10 @@ interface PerformanceChartProps {
 }
 
 export default function PerformanceChart({ data }: PerformanceChartProps) {
+  if (!data.length) return <div className="table-card empty-state">ยังไม่มีข้อมูลการโพสต์ใน 24 ชั่วโมงที่ผ่านมา</div>
   return (
     <div className="table-card" style={{ marginBottom: 24, padding: 20 }}>
-      <div className="table-card-title" style={{ marginBottom: 16 }}>Last 7 Days Performance</div>
+      <div className="table-card-title" style={{ marginBottom: 16 }}>การโพสต์รายชั่วโมง · 24 ชั่วโมงล่าสุด</div>
       <div style={{ width: '100%', height: 250 }}>
         <ResponsiveContainer width="100%" height="100%">
           <RechartsBarChart data={data} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>

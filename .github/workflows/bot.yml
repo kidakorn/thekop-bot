@@ -46,6 +46,7 @@ jobs:
 
       - name: Run Bot
         env:
+          ADMIN_USER_ID: ${{ secrets.ADMIN_USER_ID }}
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           NEXTAUTH_SECRET: ${{ secrets.NEXTAUTH_SECRET }}
         run: npm run bot -- ${{ steps.cmd.outputs.command }}

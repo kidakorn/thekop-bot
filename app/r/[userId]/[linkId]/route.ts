@@ -1,3 +1,4 @@
+import { ownerId } from '@/lib/owner.mjs'
 import { NextResponse } from 'next/server'
 import prisma from '@/lib/db'
 
@@ -6,6 +7,8 @@ export async function GET(
   { params }: { params: Promise<{ userId: string, linkId: string }> }
 ) {
   const { userId, linkId } = await params
+
+  if (userId !== await ownerId(prisma)) return new Response(null, { status: 404 })
 
   try {
     // Find user's affiliate settings
@@ -20,7 +23,7 @@ export async function GET(
 
     // Parse links and find the target
     const links = JSON.parse(settings.affiliateLinks)
-    const targetLink = links.find((l: any) => l.id === linkId)
+    const targetLink = links.find((l: {id:string}) => l.id === linkId)
 
     if (!targetLink || !targetLink.url) {
       return NextResponse.redirect(new URL('/', request.url))

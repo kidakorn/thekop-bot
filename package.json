@@ -7,6 +7,8 @@
     "build": "next build --webpack",
     "start": "next start",
     "lint": "eslint",
+    "bot:dry-run": "node server/bot/dry-run.mjs",
+    "test:bot": "node --test server/bot/story.test.mjs",
     "bot": "node server/bot/run.mjs",
     "postinstall": "prisma generate"
   },
