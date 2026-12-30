@@ -186,31 +186,36 @@ export function extractSummary(bodyText, title, maxChars = 600) {
 		.map(s => s.trim())
 		.filter(s => s.length > 0)
 
-	const out = []
-	let len = 0
-	for (const s of sentences) {
-		if (JUNK.test(s)) continue
-		if (s.length < 25) continue
-		const words = s.toLowerCase().split(/[\W_]+/).filter(w => w.length > 3)
-		if (words.length === 0) continue
-
-		// Drop sentences that substantially repeat the headline
-		const titleOverlap = words.filter(w => titleWords.has(w)).length
-		if (titleOverlap / words.length >= 0.6) continue
-
-		// Drop sentences that substantially repeat an already-selected sentence
-		const repeatsSelected = out.some(sel => {
-			const selWords = new Set(sel.toLowerCase().split(/[\W_]+/).filter(w => w.length > 3))
-			const overlap = words.filter(w => selWords.has(w)).length
-			return overlap / words.length >= 0.6
-		})
-		if (repeatsSelected) continue
-
-		if (len + s.length > maxChars) break
-		out.push(s)
-		len += s.length
+	// Keep the lead, then prefer concrete details and what happens next.
+	const facts = []
+	for (const line of sentences) {
+		if (JUNK.test(line) || line.length < 18 || line.length > Math.min(280,maxChars) || /(?:\.\.\.|…)$/.test(line)) continue
+		const words = line.toLowerCase().match(/[a-z]{4,}/g) || []
+		if (!words.length) continue
+		const numbers = line.match(/\d+(?:[.,]\d+)*/g) || []
+		const caveat = /\b(?:no|not|never|yet|unlikely|denied|without|haven't|hasn't|won't)\b/i.test(line)
+		const overlaps = (other, tokens) => {
+			if (numbers.some(n=>!(other.match(/\d+(?:[.,]\d+)*/g)||[]).includes(n))) return false
+			if (caveat && !/\b(no|not|never|yet|unlikely|denied|without)\b/i.test(other)) return false
+			return words.filter(w=>tokens.has(w)).length / words.length >= 0.7
+		}
+		if (overlaps(title,titleWords) || facts.some(f=>overlaps(f.line,f.tokens))) continue
+		let score = numbers.length ? 2 : 0
+		if (/\b(?:because|after|due to|following|since|injury|contract|bid|fee|scored|assist|training)\b/i.test(line)) score += 2
+		if (/\b(?:next|before|until|expected|return|miss|assess|tomorrow|will|deadline|talks)\b/i.test(line)) score += 3
+		if (caveat) score += 6
+		facts.push({line,tokens:new Set(words),score,index:facts.length})
 	}
-	return out.join(' ').trim()
+	if (!facts.length) return ''
+	const selected = [facts[0]]
+	let length = facts[0].line.length
+	for (const f of facts.slice(1).sort((a,b)=>b.score-a.score)) {
+		if (length + 1 + f.line.length > maxChars) continue
+		selected.push(f)
+		length += 1 + f.line.length
+		if (selected.length === 3) break
+	}
+	return selected.sort((a,b)=>a.index-b.index).map(f=>f.line).join('\n')
 }
 
 // ─── News classification & match-result freshness ─────────────────────────────

@@ -32,32 +32,27 @@ export function reduceWordRepetition(text) {
 	if (!text) return ''
 	let t = String(text)
 
-	// Collapse adjacent duplicate tokens ("ลิเวอร์พูล ลิเวอร์พูล" → "ลิเวอร์พูล")
-	t = t.replace(/([\u0E00-\u0E7Fa-zA-Z]+)\s+\1/g, '$1')
-
-	// Limit "ลิเวอร์พูล" mentions: keep the first two, then rotate aliases.
-	const aliases = ['หงส์แดง', 'ทีม']
-	let count = 0
-	let aliasIdx = 0
-	t = t.replace(/ลิเวอร์พูล/g, () => {
-		count++
-		if (count <= 2) return 'ลิเวอร์พูล'
-		return aliases[aliasIdx++ % aliases.length]
-	})
-
+	t = t.replace(/(ลิเวอร์พูล|หงส์แดง|ทีม|สโมสร|ล่าสุด|รายงานว่า)\s+\1(?=\s|$)/g, '$1')
 	return t
 }
 
 // Fix literal machine-translation phrasings into natural Thai.
 const PHRASE_FIXES = [
-	[/ตามรายงานของ/g, 'มีรายงานว่า'],
+	[/มีรายงานรายงานว่า/g, 'มีรายงานว่า'],
+	[/ในขณะนี้/g, 'ตอนนี้'],
+	[/ในช่วงสุดสัปดาห์นี้/g, 'สุดสัปดาห์นี้'],
+	[/มีความเป็นไปได้ที่(.{1,45}?)จะ/g, '$1อาจ'],
+	[/ได้ทำการ/g, ''],
+	[/กำลังอยู่ในระหว่างการ/g, 'กำลัง'],
+	[/ยังคงต้องรอ/g, 'ยังต้องรอ'],
+	[/ได้รับบาดเจ็บที่บริเวณ/g, 'เจ็บที่'],
+	[/ทำประตูได้สำเร็จ/g, 'ยิงได้'],
 	[/เป็นที่เชื่อว่า/g, 'คาดว่า'],
 	[/เชื่อกันว่า/g, 'คาดว่า'],
 	[/มีรายงานว่าตาม/g, 'มีรายงานว่า'],
 	[/จะได้ลงเล่น/g, 'จะลงสนาม'],
 	[/ผลการสแกน/g, 'ผลตรวจ'],
 	[/การประเมินทางการแพทย์/g, 'การตรวจร่างกาย'],
-	[/ถูกตัดชื่อออก/g, 'หมดสิทธิ์ลงสนาม'],
 ]
 
 export function humanizeThai(text) {
@@ -73,8 +68,11 @@ export function humanizeThai(text) {
 	return t.trim()
 }
 
-// Preserve sentence order and paragraph breaks without inventing transitions.
+// Translate sentences independently so Thai punctuation cannot erase breaks.
 export function narrateThai(text) {
-	const parts = text.trim().split(/\n+|(?<=[.!?])\s+/).filter(Boolean)
-	return [...new Set(parts)].slice(0, 3).join('\n\n')
+	const unique = [...new Set(text.split('\n').map(s=>s.trim().replace(/(?<=[ก-๙])\.$/, '')).filter(Boolean))]
+	if (unique.length === 3 && unique[0].length + unique[1].length <= 155) {
+		return unique[0] + ' ' + unique[1] + '\n\n' + unique[2]
+	}
+	return unique.join('\n\n')
 }

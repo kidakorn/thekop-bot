@@ -157,9 +157,9 @@ export default function SettingsTab({ showToast }: SettingsTabProps) {
             <div className="ios-toggle-info">
               <div className="ios-toggle-label">
                 <PenLine size={16} color="#8b5cf6" />
-                เขียนหัวข้อข่าวบนรูป
+                แสดงหมวดข่าวบนรูป
               </div>
-              <div className="ios-toggle-desc">เปิด = เพิ่มพาดหัวบนภาพ · ปิดเพื่อใช้ภาพต้นฉบับ</div>
+              <div className="ios-toggle-desc">แสดงหมวดข่าวมุมซ้ายล่าง เช่น LATEST NEWS · เฟดดำและโลโก้จะแสดงเสมอ</div>
             </div>
             <label className="ios-toggle">
               <input
@@ -175,7 +175,7 @@ export default function SettingsTab({ showToast }: SettingsTabProps) {
                       body: JSON.stringify({ pageId: editedPageId, pageAccessToken: editedPageAccessToken, news_schedule: editedNews, disable_ai: editedDisableAi, postAsPhoto: editedPostAsPhoto, addTextOnImage: newVal })
                     })
                     mutateSettings()
-                    showToast(newVal ? 'เปิดการเขียนตัวหนังสือบนภาพแล้ว' : 'ปิดการเขียนตัวหนังสือบนภาพแล้ว', 'success')
+                    showToast(newVal ? 'เปิดป้ายหมวดข่าวแล้ว' : 'ปิดป้ายหมวดข่าวแล้ว', 'success')
                   } catch { showToast('Failed to save', 'error') }
                 }}
               />

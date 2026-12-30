@@ -26,7 +26,7 @@ test('Thai rumor, attribution, no duplicate headline or URL', async () => {
 	assert.match(caption,/ที่มา example\n/)
 	assert.doesNotMatch(caption,/https:|example\.org/)
 	assert.equal(photo,null)
-	assert.equal(await prepare(item,{}, {get,translator:async () => ({text:'เหมือนกัน'})}), null)
+	assert.equal(await prepare(item,{}, {get,translator:async () => ({text:'ยังไม่เหมือนกัน'})}), null)
 })
 test('translation fails twice then skips',async () => {
 	let calls = 0
@@ -66,12 +66,19 @@ test('ambiguous photo failure never retries',async () => {
 	assert.equal(calls,1)
 })
 
-test('photo keeps aspect ratio with and without headline, returns post ID',async () => {
+test('square photo includes fade, logo and optional category, returns post ID',async () => {
 	const image = await sharp({create:{width:800,height:450,channels:3,background:'red'}}).jpeg().toBuffer()
 	for (const addTextOnImage of [true,false]) {
 		const {photo,caption} = await prepare({...item,imageCandidates:['https://example.org/test.jpg']},{addTextOnImage},{translator,get: async (_,signal,isPhoto) => isPhoto ? image : ''})
 		const meta = await sharp(photo).metadata()
-		assert.deepEqual([meta.width,meta.height],[800,450])
+		assert.deepEqual([meta.width,meta.height],[1080,1080])
+		const region = (left,top,width,height) => sharp(photo).extract({left,top,width,height}).raw().toBuffer()
+		const top = await region(540,5,1,1)
+		const bottom = await region(540,1070,1,1)
+		assert.ok(top[0] > 240 && bottom[0] < 25)
+		const hasWhite = buf => buf.some((v,i) => i%3 === 1 && v > 200)
+		assert.ok(hasWhite(await region(870,870,180,180)))
+		assert.equal(hasWhite(await region(50,950,500,100)),addTextOnImage)
 		assert.equal(await publish('page','token',caption,photo,async url => {
 			assert.match(url,/\/photos$/)
 			return {data:{id:'photo',post_id:'post'}}
@@ -88,4 +95,26 @@ test('failed feed does not interrupt default or custom RSS sources',async t => {
 	const result = await fetchNews(feeds)
 	assert.equal(get.mock.callCount(),8)
 	assert.deepEqual(result.map(item=>item.link),feeds.filter(url=>url!==feeds[2]))
+})
+
+test('caption keeps the lead, fee, caveat and next step ahead of filler',async () => {
+	const lines = [
+		['Liverpool linked with new forward','ลิเวอร์พูลมีข่าวสนใจกองหน้ารายใหม่'],
+		['The club are monitoring a forward valued at £45 million.', 'ลิเวอร์พูลกำลังติดตามฟอร์มกองหน้าที่มีค่าตัว 45 ล้านปอนด์'],
+		['Fans have discussed this story on social media.', 'แฟนบอลพูดถึงเรื่องนี้'],
+		['No official bid has been submitted yet.', 'ยังไม่มีการยื่นข้อเสนออย่างเป็นทางการ'],
+		['Talks will resume next week.', 'ทั้งสองฝ่ายจะกลับมาเจรจากันสัปดาห์หน้า']
+	]
+	const story = await prepare({...item,title:lines[0][0],description:lines.slice(1).map(x=>x[0]).join(' ')},
+		{postAsPhoto:false},{get,translator:async t=>({text:new Map(lines).get(t)})})
+	assert.match(story.caption,/ข่าวลือ.*\n\n.*45 ล้านปอนด์ ยังไม่มีการยื่นข้อเสนออย่างเป็นทางการ\n\nทั้งสองฝ่าย/)
+	assert.doesNotMatch(story.caption,/แฟนบอล/)
+	assert.ok(story.caption.length<350)
+})
+test('reject a missing negative or changed amount',async ()=>{
+	for (const text of ['ยื่นข้อเสนอ 45 ล้านปอนด์แล้ว','ยังไม่ได้ยื่นข้อเสนอ 54 ล้านปอนด์']) {
+		const story=await prepare({...item,description:'No bid worth £45 million has been made.'},{postAsPhoto:false},
+			{get,translator:async t=>({text:t===item.title?'ลิเวอร์พูลสนใจกองหน้า':text})})
+		assert.equal(story,null)
+	}
 })

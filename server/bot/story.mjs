@@ -42,19 +42,57 @@ async function download(url, signal, photo) {
 	return res.data
 }
 
-async function render(data, label) {
+function category(title, host) {
+	if (status(title, host) === '✅ สโมสรยืนยัน') return 'OFFICIAL!'
+	if (/\bhere we go\b/i.test(title)) return 'HERE WE GO!'
+	if (/\bbreaking\b/i.test(title)) return 'BREAKING NEWS'
+	if (/\b(injury|ruled out)\b/i.test(title)) return 'INJURY UPDATE'
+	return 'LATEST NEWS'
+}
+
+async function render(data, tag) {
 	const img = sharp(data, { limitInputPixels: 40000000 })
 	const { format, width, height } = await img.metadata()
 	if (!['jpeg','webp','png','avif','heif'].includes(format) || width < 400 || height < 225 || width > 3 * height) return null
-	const base = await img.rotate().resize(1920,1920,{ fit:'inside', withoutEnlargement:true }).jpeg({ quality:90 }).toBuffer()
-	if (!label) return base
-	try {
-		const overlay = await sharp({ text: { text: '<span foreground="white">' + label.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;') + '</span>', font:'Prompt Bold 26', width:Math.min(width,height,900)-24, rgba:true, fontfile: fileURLToPath(new URL('./assets/Prompt-Bold.ttf', import.meta.url)) } })
-		.flatten({ background:'#790018' }).png().toBuffer()
-		return await sharp(base).composite([{input:overlay, gravity:'south'}]).jpeg().toBuffer()
-	} catch {
-		return base
+	const SIZE = 1080
+	const base = img.rotate().resize(SIZE, SIZE, { fit:'cover', position:'centre' })
+	const gradientSvg = `<svg width="${SIZE}" height="${SIZE}" xmlns="http://www.w3.org/2000/svg">
+			<defs>
+				<linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+					<stop offset="0%"   stop-color="#000" stop-opacity="0.0"/>
+					<stop offset="40%"  stop-color="#000" stop-opacity="0.20"/>
+					<stop offset="75%"  stop-color="#000" stop-opacity="0.75"/>
+					<stop offset="100%" stop-color="#000" stop-opacity="0.95"/>
+				</linearGradient>
+			</defs>
+			<rect width="${SIZE}" height="${SIZE}" fill="url(#g)"/>
+		</svg>`
+	const logoBuf = await sharp(fileURLToPath(new URL('./assets/LOGO.png', import.meta.url)))
+		.resize(180, 180, { fit: 'inside' })
+		.toBuffer()
+	const logoMeta = await sharp(logoBuf).metadata()
+	const logoW = logoMeta.width ?? 180
+	const logoH = logoMeta.height ?? 180
+	const compositeLayers = [
+		{ input: Buffer.from(gradientSvg), top: 0, left: 0 }
+	]
+	if (tag) {
+		const tagBuf = await sharp({
+			text: {
+				text: `<span foreground="white" font="Prompt Bold 46" letter_spacing="2000">${tag}</span>`,
+				fontfile: fileURLToPath(new URL('./assets/Prompt-Bold.ttf', import.meta.url)),
+				rgba: true,
+				dpi: 72
+			}
+		}).png().toBuffer();
+		compositeLayers.push({ input: tagBuf, top: SIZE - 120, left: 60 })
 	}
+	compositeLayers.push({
+		input: logoBuf,
+		top: SIZE - logoH - 28,
+		left: SIZE - logoW - 28,
+	})
+	return base.composite(compositeLayers).jpeg({ quality:90 }).toBuffer()
 }
 
 // ─── Text cleanup + Thai glossary ────────────────────────────────────────────
@@ -109,12 +147,15 @@ async function translateNews(title, summary, translator) {
 	for (let attempt = 0; attempt < 2; attempt++) {
 		try {
 			const lines = []
-			for (const original of [title, summary].filter(Boolean)) {
+			for (const original of [title, ...summary.split('\n')]) {
 				const { text } = await translator(original, { to:'th' })
-				if (!/[ก-๙]/.test(text) || (original.match(/\d+/g) || []).some(n => !text.match(/\d+/g)?.includes(n))) throw new Error('Invalid translation')
-				lines.push(applyGlossary(cleanupText(text)))
+				const line = humanizeThai(applyGlossary(cleanupText(text)))
+				const numbers = t => (t.replace(/(\d),(?=\d{3}\b)/g,'$1').match(/\d+(?:\.\d+)?/g)||[]).sort().join('|')
+				if (!/[ก-๙]/.test(line) || numbers(original) !== numbers(line)) throw new Error('Invalid translation')
+				if (/\b(no(?!\.|\s+\d)|not|never|haven't|hasn't|won't)\b/i.test(original) && !/ไม่|ไม่มี|ไร้|ปฏิเสธ|ยังมิ/.test(line)) throw new Error('Missing negation')
+				lines.push(line)
 			}
-			return [cleanupTitle(lines[0]), humanizeThai(lines[1] || '')]
+			return [cleanupTitle(lines[0]), lines.slice(1).join('\n')]
 		} catch (err) {
 			if (attempt) console.warn('Skipping article after translation retry:', err.message)
 		}
@@ -125,7 +166,7 @@ async function translateNews(title, summary, translator) {
 export async function prepare(item, settings, { get = download, translator = translate } = {}) {
 	if (!/^https?:\/\//i.test(item.link) || !URL.canParse(item.link)) return null
 	const host = new URL(item.link).hostname.replace(/^www\./,'')
-	const source = DEFAULT_FEEDS.find(feed => new URL(feed.url).hostname.replace(/^www\./,'') === host)?.name || host.split('.')[0]
+	const source = host === 'liverpoolfc.com' ? 'Liverpool FC' : DEFAULT_FEEDS.find(feed => new URL(feed.url).hostname.replace(/^www\./,'') === host)?.name || host.split('.')[0]
 	let signal = AbortSignal.timeout(30000)
 	let article
 	async function loadArticle() {
@@ -140,7 +181,7 @@ export async function prepare(item, settings, { get = download, translator = tra
 		const full = cleanupText((await loadArticle()).text)
 		if (full.length > body.length) body = full
 	}
-	let title = cleanupText(item.title)
+	let title = cleanupTitle(cleanupText(item.title))
 	let summary = extractSummary(body, title)
 	if (!title || !summary) return null
 	if (!settings.disableAi) {
@@ -150,9 +191,13 @@ export async function prepare(item, settings, { get = download, translator = tra
 	}
 	const normalize = t => t.replace(/[\s\p{P}]/gu,'')
 	if (!title || !summary) return null
-	const paragraphs = narrateThai(summary).split('\n\n').filter(p => normalize(p) !== normalize(title))
-	if (!paragraphs.length) return null
-	const caption = [status(item.title, host) + ' | ' + title, ...paragraphs.slice(0,2), 'ที่มา ' + source, '#Liverpool #LFC #ลิเวอร์พูล #คอบอลเดอะค็อป'].join('\n\n')
+	const details = summary.split('\n').filter(p => normalize(p) !== normalize(title))
+	if (!details.length) return null
+	const label = status(item.title, host)
+	const prefix = label === '📰 รายงานข่าว' ? '🔴 ' : label === '✅ สโมสรยืนยัน' ? '✅ ' : label + ' | '
+	const narrative = settings.disableAi ? details.join('\n\n') : narrateThai(details.join('\n'))
+	if (!settings.disableAi && title.length + narrative.length > 650) return null
+	const caption = [prefix + title, narrative, 'ที่มา ' + source, '#Liverpool #LFC #ลิเวอร์พูล #คอบอลเดอะค็อป'].join('\n\n')
 	let photo = null
 	if (settings.postAsPhoto !== false) {
 		signal = AbortSignal.timeout(30000)
@@ -165,7 +210,7 @@ export async function prepare(item, settings, { get = download, translator = tra
 				try {
 					const data = await get(url, signal, true)
 					if (signal.aborted) break
-					const result = await render(data, settings.addTextOnImage ? title : '')
+					const result = await render(data, settings.addTextOnImage !== false ? category(item.title, host) : '')
 					if (result && !signal.aborted) return result
 				} catch { /* try the next image from the same story */ }
 			}

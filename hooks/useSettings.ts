@@ -25,7 +25,7 @@ export function useSettings() {
   const [editedNews, setEditedNews] = useState(settingsData?.news_schedule || [])
   const [editedDisableAi, setEditedDisableAi] = useState(settingsData?.disable_ai ?? false)
   const [editedPostAsPhoto, setEditedPostAsPhoto] = useState(settingsData?.postAsPhoto ?? true)
-  const [editedAddTextOnImage, setEditedAddTextOnImage] = useState(settingsData?.addTextOnImage ?? false)
+  const [editedAddTextOnImage, setEditedAddTextOnImage] = useState(settingsData?.addTextOnImage ?? true)
   
   const [newNewsTime, setNewNewsTime] = useState('12:00')
   const [savingSettings, setSavingSettings] = useState(false)
