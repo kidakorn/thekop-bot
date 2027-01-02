@@ -5,31 +5,93 @@ import * as cheerio from 'cheerio'
 import sharp from 'sharp'
 import { translate } from 'google-translate-api-x'
 import { GLOSSARY } from './glossary.mjs'
-import { imageUrls, pictureSources, htmlToText, extractSummary, DEFAULT_FEEDS } from './news.mjs'
+import { imageCandidates, pictureSources, NON_ARTICLE_IMAGES, htmlToText, extractSummary, DEFAULT_FEEDS } from './news.mjs'
 import { cleanupTitle, humanizeThai, narrateThai } from './thai-summary.mjs'
 
 export function articleData(html, url) {
 	const $ = cheerio.load(html)
-	$('aside, nav, footer, .related, .advertisement, .ad, .recommended, figcaption').remove()
-	const images = $('meta[property="og:image"], meta[property="og:image:url"], meta[name="twitter:image"], meta[property="twitter:image"]').map((_, el) => $(el).attr('content')).get()
+	$(NON_ARTICLE_IMAGES).remove()
+	const descriptionsByFamily = new Map()
+	const images = $('meta[property], meta[name]').toArray().flatMap(({attribs}) => {
+		const key = attribs.property || attribs.name
+		if (!/^(og|twitter):image(?::(?:url|secure_url|alt))?$/.test(key)) return []
+		const family = key.split(':')[0]
+		if (key.endsWith(':alt')) {
+			const image = descriptionsByFamily.get(family)
+			if (image) image.descriptions.push(attribs.content)
+			return []
+		}
+		const previous = descriptionsByFamily.get(family)
+		if (previous && (key.includes(':url') || key.endsWith(':secure_url'))) {
+			return [{url:attribs.content, descriptions:previous?.descriptions || []}]
+		}
+		const image = {url:attribs.content, descriptions:[]}
+		descriptionsByFamily.set(family, image)
+		return [image]
+	})
 	function collect(node) {
 		if (Array.isArray(node)) return node.forEach(collect)
 		if (!node || typeof node !== 'object') return
 		if (node['@graph']) collect(node['@graph'])
 		if (/Article|NewsPosting/i.test(node['@type'])) {
-			for (const image of [node.image].flat()) images.push(image?.url || image?.contentUrl || image)
+			const articleUrl = node.url || node.mainEntityOfPage?.['@id']
+			if (typeof articleUrl === 'string' && !sameArticle(articleUrl, url)) return
+			for (const image of [node.image].flat()) {
+				images.push({url:image?.url || image?.contentUrl || image, descriptions:[image?.caption,image?.description,image?.name]})
+			}
 		}
 	}
 	$('script[type="application/ld+json"]').each((_, el) => {
 		try { collect(JSON.parse($(el).html())) } catch { /* malformed metadata */ }
 	})
 	const root = $('article').first()
-	images.push(...pictureSources(root.find('figure img, picture source, picture img, img').slice(0, 3)))
+	images.push(...pictureSources($, root.find('img, picture source')))
+	root.find('figure, figcaption').remove()
 	const paragraphs = root.find('p').map((_, p) => htmlToText($(p).html())).get()
 	return {
-		images: imageUrls(images, url),
+		images: imageCandidates(images, url),
 		text: (paragraphs.join(' ') || $('meta[property="og:description"],meta[name="description"]').first().attr('content') || '').slice(0,4000)
 	}
+}
+
+function sameArticle(candidate, base) {
+	try {
+		const identity = url => url.hostname.replace(/^www\./,'') + url.pathname.replace(/\/$/, '')
+		return identity(new URL(candidate, base)) === identity(new URL(base))
+	} catch { return false }
+}
+
+const normalizeSubject = text => text.normalize('NFD').replace(/\p{M}/gu,'')
+	.toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim()
+const names = text => text.match(/(?<![\p{L}])\p{Lu}[\p{Ll}]+(?:[-’']\p{Lu}?[\p{Ll}]+)?(?:\s+(?:van|de|di|dos|del|da|der))*\s+\p{Lu}[\p{Ll}]+(?:[-’']\p{Lu}?[\p{Ll}]+)?/gu) || []
+const genericWords = /\b(?:liverpool|anfield|reds|football|premier|league|transfer|news|united|city|against|photo|image|training|cup|watch|official|saturday|sunday|monday|tuesday|wednesday|thursday|friday)\b/
+const namedSubjects = text => names(text).map(normalizeSubject).filter(name => !genericWords.test(name))
+const includesSubject = (text, name) => (' ' + text + ' ').includes(' ' + name + ' ')
+const liverpool = /\b(?:liverpool(?: fc)?|lfc)\b/
+const anfield = /\banfield\b/
+const teamScene = /\b(?:players|squad|team|training|celebrat\w*|line[ -]?up|stadium|pitch|supporters|fans|kick[ -]?off|match)\b/
+
+function matchesNewsImage(image, headline, lead) {
+	const story = normalizeSubject(headline)
+	const context = normalizeSubject(lead)
+	const headlineNames = namedSubjects(headline)
+	const transfer = /\b(?:transfer|bid|sign\w*|linked|interest\w*|target|deal|move)\b/.test(story)
+	const storyNames = headlineNames.length ? headlineNames : namedSubjects(lead)
+	const subjects = transfer ? storyNames.slice(0, 1) : storyNames
+	const matchup = /\b(?:vs|v|against|beat|defeat|draw with|face|host) ([a-z]+(?: (?:city|united|villa|town|forest))?)\b/g
+	const opponents = [...(story + ' ' + context).matchAll(matchup)].map(match => match[1])
+	return image.descriptions.some(description => {
+		const visual = normalizeSubject(description)
+		if (!visual || visual === story || /\b(?:placeholder|advertisement|stock photo|file photo|logo|illustration|graphic|collage)\b/.test(visual)) return false
+		const photoNames = namedSubjects(description)
+		if (subjects.some(name => includesSubject(visual,name) && !opponents.some(opponent => includesSubject(name,opponent)))) return true
+		if (transfer || (headlineNames.length && !opponents.length)) return false
+		if (anfield.test(story) && anfield.test(visual) && /\b(stadium|pitch|stand|kop|outside|inside|aerial)\b/.test(visual)) return true
+		if (!liverpool.test(visual) || !teamScene.test(visual)) return false
+		// Team photos need a shared match, opponent or team activity, not a club name alone.
+		if (opponents.some(opponent => opponent.length > 3 && includesSubject(visual,opponent))) return true
+		return !photoNames.length && /\btrain(?:ing|s|ed)?\b/.test(story) && /\btraining\b/.test(visual)
+	})
 }
 
 async function download(url, signal, photo) {
@@ -93,6 +155,31 @@ async function render(data, tag) {
 		left: SIZE - logoW - 28,
 	})
 	return base.composite(compositeLayers).jpeg({ quality:90 }).toBuffer()
+}
+
+async function renderRedCard(headline) {
+	const size = 1080
+	const maxWidth = 900
+	const maxHeight = 560
+	const text = headline.replace(/[&<>]/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;'})[char])
+	const logo = await sharp(fileURLToPath(new URL('./assets/LOGO.png', import.meta.url)))
+		.resize(135,135,{fit:'inside'}).png().toBuffer()
+	const {width:logoWidth} = await sharp(logo).metadata()
+	for (const fontSize of [84,72,60,48]) {
+		const {data,info} = await sharp({text:{
+			text: '<span foreground="white">' + text + '</span>',
+			font: 'Prompt Bold ' + fontSize,
+			fontfile: fileURLToPath(new URL('./assets/Prompt-Bold.ttf', import.meta.url)),
+			width:maxWidth, wrap:'word-char', align:'centre', rgba:true, dpi:72
+		}}).png().toBuffer({resolveWithObject:true})
+		if (info.height > maxHeight || info.width > maxWidth) continue
+		return sharp({create:{width:size,height:size,channels:3,background:'#C8102E'}})
+			.composite([
+				{input:data,top:Math.floor((size-info.height)/2),left:Math.floor((size-info.width)/2)},
+				{input:logo,top:70,left:Math.floor((size-logoWidth)/2)}
+			]).jpeg({quality:90}).toBuffer()
+	}
+	throw new Error('Headline does not fit the card')
 }
 
 // ─── Text cleanup + Thai glossary ────────────────────────────────────────────
@@ -172,7 +259,10 @@ export async function prepare(item, settings, { get = download, translator = tra
 	async function loadArticle() {
 		if (!article) {
 			try { article = articleData(await get(item.link, signal, false), item.link) }
-			catch { article = { images:[], text:'' } }
+			catch (error) {
+				console.warn('Article unavailable for image selection:', error.response?.status || error.code || error.name)
+				article = { images:[], text:'' }
+			}
 		}
 		return article
 	}
@@ -199,28 +289,52 @@ export async function prepare(item, settings, { get = download, translator = tra
 	if (!settings.disableAi && title.length + narrative.length > 650) return null
 	const caption = [prefix + title, narrative, 'ที่มา ' + source, '#Liverpool #LFC #ลิเวอร์พูล #คอบอลเดอะค็อป'].join('\n\n')
 	let photo = null
+	let imageStyle = 'text'
 	if (settings.postAsPhoto !== false) {
 		signal = AbortSignal.timeout(30000)
 		const seen = new Set()
-		async function tryImages(urls, limit) {
-			for (const url of urls) {
+		const lead = body.split(/(?<=[.!?])\s+|\n/)[0]
+		const tag = settings.addTextOnImage !== false ? category(item.title, host) : ''
+		async function tryImages(images, limit) {
+			for (const image of images) {
 				if (signal.aborted || seen.size >= limit) break
-				if (seen.has(url)) continue
-				seen.add(url)
+				if (seen.has(image.url) || !matchesNewsImage(image, item.title, lead)) continue
+				seen.add(image.url)
 				try {
-					const data = await get(url, signal, true)
+					const data = await get(image.url, signal, true)
 					if (signal.aborted) break
-					const result = await render(data, settings.addTextOnImage !== false ? category(item.title, host) : '')
-					if (result && !signal.aborted) return result
-				} catch { /* try the next image from the same story */ }
+					const result = await render(data, tag)
+					if (result && !signal.aborted) {
+						console.info('Image selected: matched article description')
+						return result
+					}
+					console.info('Image skipped: unsupported dimensions or format')
+				} catch (error) {
+					console.info('Image skipped: download or render failed:', error.response?.status || error.code || error.name)
+				}
 			}
 			return null
 		}
 		const rss = item.imageCandidates || []
 		photo = await tryImages(rss, 2)
-		if (!photo && !signal.aborted) photo = await tryImages([...(await loadArticle()).images, ...rss], 5)
+		if (!photo && !signal.aborted) {
+			const page = await loadArticle()
+			photo = await tryImages(imageCandidates([...page.images, ...rss],item.link), 5)
+		}
+		if (photo) imageStyle = 'article-photo'
+		else {
+			console.info('Red card selected:', signal.aborted ? 'image time budget exhausted' :
+				seen.size ? 'matching images failed' : 'no image with matching description')
+			try {
+				photo = await renderRedCard(title)
+				imageStyle = 'red-card'
+			} catch (error) {
+				console.warn('Red card rendering failed; using text:', error.message)
+			}
+		}
 	}
-	return { caption, photo }
+
+	return { caption, photo, imageStyle }
 }
 
 export async function publish(pageId, token, message, photo, post = axios.post) {
@@ -237,6 +351,8 @@ export async function publish(pageId, token, message, photo, post = axios.post) 
 		} catch (err) {
 			const error = err.response?.data?.error
 			if (err.response?.status !== 400 || error?.is_transient || error?.code !== 324) throw err
+			console.warn('Facebook rejected the image; using text')
+			data = null
 		}
 	}
 	if (!data) data = (await post(base + '/feed', { message, access_token:token }, {timeout:30000})).data

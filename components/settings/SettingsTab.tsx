@@ -127,7 +127,7 @@ export default function SettingsTab({ showToast }: SettingsTabProps) {
               <ImageIcon size={16} color="#C8102E" />
               โพสต์แบบอัปโหลดรูป
             </div>
-            <div className="ios-toggle-desc">เปิด = ใช้รูปข่าวเมื่อหาได้ หากไม่มีรูปจะโพสต์ข้อความล้วน · ปิด = ข้อความล้วนเสมอ</div>
+            <div className="ios-toggle-desc">เปิด = ใช้รูปที่ตรงกับข่าว หรือการ์ดแดงเมื่อไม่มีรูปที่เหมาะสม · ปิด = ข้อความล้วนเสมอ</div>
           </div>
           <label className="ios-toggle">
             <input

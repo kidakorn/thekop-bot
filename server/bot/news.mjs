@@ -52,35 +52,51 @@ export function htmlToText(html) {
 	}
 }
 
-export function imageUrls(values, base) {
-	const urls = new Set()
-	for (const value of values) {
+// Keep descriptions attached to their own URLs, including responsive variants.
+export function imageCandidates(candidates, base) {
+	const images = new Map()
+	for (const { url: value, descriptions = [] } of candidates) {
 		if (!value || typeof value !== 'string') continue
 		try {
 			const url = new URL(value.replaceAll('&amp;', '&'), base)
 			url.hash = ''
-			if (/^https?:$/.test(url.protocol) && isUsableImage(url.href)) urls.add(url.href)
+			if (!/^https?:$/.test(url.protocol) || !isUsableImage(url.href)) continue
+			const previous = images.get(url.href)?.descriptions || []
+			images.set(url.href, {
+				url: url.href,
+				descriptions: [...new Set([...previous, ...descriptions.filter(d => typeof d === 'string' && d.trim())])]
+			})
 		} catch { /* invalid URL */ }
 	}
-	return [...urls]
+	return [...images.values()]
 }
 
-export function pictureSources(images) {
-	return images.toArray().flatMap(({ attribs: a }) => {
+export function pictureSources($, images) {
+	return images.toArray().flatMap(el => {
+		const a = el.attribs
+		const figure = $(el).closest('figure')
+		const alt = el.name === 'source' ? $(el).closest('picture').find('img').first().attr('alt') : a.alt
+		const descriptions = [alt, figure.children('figcaption').text().trim()]
 		const sizes = (a['data-srcset'] || a.srcset || '').split(',').reverse()
 			.map(entry => entry.trim().split(/\s+/)[0])
-		return [...sizes, a['data-src'], a['data-lazy-src'], a.src]
+		return [...sizes, a['data-src'], a['data-lazy-src'], a.src].map(url => ({url, descriptions}))
 	})
 }
 
+export const NON_ARTICLE_IMAGES = 'aside, nav, footer, .related, .recommended, .advertisement, .ad, .ads, .advert, .newsletter, .social'
+
 function rssImages(xml, body, base) {
-	const media = [...xml.matchAll(/<(media:content|enclosure|media:thumbnail)\b[^>]*>/gi)]
-		.filter(([tag]) => !/type=["'](?:audio|video)|medium=["']video/i.test(tag))
-		.sort((a,b) => Number(a[1] === 'media:thumbnail') - Number(b[1] === 'media:thumbnail'))
-		.map(([tag]) => tag.match(/\burl\s*=\s*["']([^"']+)/i)?.[1])
+	const rss = cheerio.load(xml, {xml:true}, false)
+	const media = rss('media\\:content, enclosure, media\\:thumbnail').toArray()
+		.filter(({ attribs }) => !/^(audio|video)(\/|$)/i.test(attribs.type || attribs.medium || ''))
+		.sort((a,b) => Number(a.name === 'media:thumbnail') - Number(b.name === 'media:thumbnail'))
+		.map(el => ({
+			url: el.attribs.url,
+			descriptions: [el.attribs.alt, el.attribs.title, rss(el).children('media\\:title, media\\:description').text()]
+		}))
 	const $ = cheerio.load(body)
-	$('aside, nav, footer, .related, .advertisement, .ad').remove()
-	return imageUrls([...media, ...pictureSources($('img, picture source'))], base)
+	$(NON_ARTICLE_IMAGES).remove()
+	return imageCandidates([...media, ...pictureSources($, $('img, picture source'))], base)
 }
 
 // Parse RSS 2.0 XML into an array of items.
